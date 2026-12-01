@@ -566,7 +566,7 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
 // ---------- state ----------
 // S.c[order] = [box, dueN, lapses, introN, updatedMs]; S.d[N][device] = [seconds, newCount, reviewCount, correctCount]
 const LS_KEY = 'hsk3-giaotrinh-v1';
-const APPV = '2026.12.01f';
+const APPV = '2026.12.01g';
 let S = { c: {}, d: {}, w: {}, x: [], t: [], k: [], r: [], s: {}, e: {}, set: { rate: 0.8, pyFront: false, tone: true, modes: ['nghia','chu','nghe','viet'] } };
 let DEV = 'd' + Math.random().toString(36).slice(2, 8);
 try { const x = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (x && x.c) S = Object.assign(S, x); const dv = localStorage.getItem(LS_KEY + '-dev'); if (dv) DEV = dv; else localStorage.setItem(LS_KEY + '-dev', DEV); } catch (e) {}
@@ -706,7 +706,7 @@ window.addEventListener('offline', () => setSync('Offline · đã lưu trên má
 
 // ---------- cài app (PWA) ----------
 let instEvt = null;
-const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const isStandalone = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEvt = e; if (!inSession() && view === 'today') render(); });
 window.addEventListener('appinstalled', () => { instEvt = null; toast('Đã cài app'); });
@@ -718,7 +718,7 @@ function setupNudge() {
   let h = '';
   if (!isStandalone() && (instEvt || isIOS()) && !S.set.hideInst)
     h += '<div class="note">Cài app ra màn hình chính để mở nhanh và học được khi không có mạng. ' +
-      (instEvt ? '<button class="btn p" onclick="doInstall()">Cài app</button>' : 'Trên iPhone: Safari → nút Chia sẻ → <b>Thêm vào MH chính</b>.') + '</div>';
+      (instEvt ? '<button class="btn p" onclick="doInstall()">Cài app</button>' : 'Trên iPhone: Safari → nút Chia sẻ → <b>Thêm vào MH chính</b>.') + ' <button class="btn" onclick="S.set.hideInst=1;saveLocal();render()">Ẩn</button></div>';
   if (!G) h += '<div class="note">Chưa bật đồng bộ: tiến độ chỉ nằm trên máy này. <a href="#" onclick="goSettings();return false">Bật đồng bộ điện thoại ↔ máy tính</a>.</div>';
   return h;
 }
