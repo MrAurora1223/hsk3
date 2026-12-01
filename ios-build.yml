@@ -1,0 +1,87 @@
+# Build app iOS (chưa ký) từ index.html trong repo này.
+# Chạy tự động khi upload index.html mới, hoặc bấm "Run workflow" ở tab Actions.
+# Kết quả: artifact "HSK3-ipa" (file HSK3.ipa) → cài lên iPhone bằng Sideloadly (Apple ID miễn phí, ký lại mỗi 7 ngày).
+name: Build app iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'ios-app/**'
+      - '.github/workflows/ios-build.yml'
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Cài Capacitor
+        working-directory: ios-app
+        run: npm install --no-audit --no-fund
+
+      - name: Chuẩn bị web (index.html + capacitor.js)
+        working-directory: ios-app
+        run: |
+          rm -rf www && mkdir -p www
+          cp ../index.html www/index.html
+          for f in manifest.webmanifest icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png; do
+            [ -f "../$f" ] && cp "../$f" www/ || true
+          done
+          cp node_modules/@capacitor/core/dist/capacitor.js www/capacitor.js
+          # nạp Capacitor trước mọi script của app
+          perl -0pi -e 's#<head>#<head><script src="capacitor.js"></script>#' www/index.html
+          grep -c 'capacitor.js' www/index.html
+
+      - name: Tạo project iOS (Swift Package Manager)
+        working-directory: ios-app
+        run: |
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Info.plist + icon
+        working-directory: ios-app/ios/App
+        run: |
+          P=App/Info.plist
+          /usr/libexec/PlistBuddy -c "Delete :UIBackgroundModes" "$P" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$P"
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" "$P"
+          /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 'Ghi âm để luyện nói và chấm phát âm'" "$P" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'HSK 3'" "$P" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'HSK 3'" "$P"
+          # icon (sáng / tối / tô màu iOS 18) và màn hình mở app (sáng / tối) vẽ sẵn trong ios-app/resources
+          rm -rf App/Assets.xcassets/AppIcon.appiconset App/Assets.xcassets/Splash.imageset
+          cp -R ../../resources/AppIcon.appiconset App/Assets.xcassets/
+          cp -R ../../resources/Splash.imageset App/Assets.xcassets/
+          # nền màn hình mở app theo màu app thay vì trắng
+          sed -i '' 's#<color key="backgroundColor" systemColor="systemBackgroundColor"/>#<color key="backgroundColor" red="0.953" green="0.933" blue="0.890" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>#' App/Base.lproj/LaunchScreen.storyboard || true
+          plutil -p "$P" | head -40
+
+      - name: Build (không ký)
+        working-directory: ios-app/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild \
+            -project App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -60
+          test -d build/Build/Products/Release-iphoneos/App.app
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/HSK3.ipa" Payload
+          ls -la "$GITHUB_WORKSPACE/HSK3.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HSK3-ipa
+          path: HSK3.ipa
+          retention-days: 30

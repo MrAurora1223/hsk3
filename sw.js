@@ -1,6 +1,6 @@
 // Service worker cho app HSK 3: chạy offline, tự cập nhật ngầm.
 const PREFIX = 'hsk3-app-';
-const V = PREFIX + '4dc42e9434';
+const V = PREFIX + '2c66628f0c';
 const FONTS = 'hsk-fonts';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 

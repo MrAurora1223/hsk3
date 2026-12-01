@@ -1,0 +1,12 @@
+{
+  "appId": "com.chung.hsk3",
+  "appName": "HSK 3",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "scheme": "App",
+    "allowsLinkPreview": false,
+    "backgroundColor": "#f3eee3"
+  },
+  "backgroundColor": "#f3eee3"
+}

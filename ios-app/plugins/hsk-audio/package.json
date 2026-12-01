@@ -1,0 +1,10 @@
+{
+  "name": "hsk-audio",
+  "version": "1.0.0",
+  "description": "Đọc tiếng Trung/Việt bằng AVSpeechSynthesizer, phát nền khi khoá màn hình, điều khiển trên màn hình khoá",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/MrAurora1223/hsk3" },
+  "author": "Chung",
+  "capacitor": { "ios": { "src": "ios" } },
+  "files": ["ios/Sources", "Package.swift", "HskAudio.podspec"]
+}

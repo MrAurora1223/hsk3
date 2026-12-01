@@ -1,0 +1,14 @@
+{
+  "name": "hsk3-ios",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Vỏ app iOS (Capacitor) cho app HSK 3: đọc khi khoá màn hình, nhắc học bằng thông báo",
+  "dependencies": {
+    "@capacitor/cli": "8.6.2",
+    "@capacitor/core": "8.6.2",
+    "@capacitor/ios": "8.6.2",
+    "@capacitor/local-notifications": "8.3.1",
+    "hsk-audio": "file:./plugins/hsk-audio",
+    "@capacitor/haptics": "8.0.2"
+  }
+}

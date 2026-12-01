@@ -566,7 +566,7 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
 // ---------- state ----------
 // S.c[order] = [box, dueN, lapses, introN, updatedMs]; S.d[N][device] = [seconds, newCount, reviewCount, correctCount]
 const LS_KEY = 'hsk3-giaotrinh-v1';
-const APPV = '2026.12.01b';
+const APPV = '2026.12.01e';
 let S = { c: {}, d: {}, w: {}, x: [], t: [], k: [], r: [], s: {}, e: {}, set: { rate: 0.8, pyFront: false, tone: true, modes: ['nghia','chu','nghe','viet'] } };
 let DEV = 'd' + Math.random().toString(36).slice(2, 8);
 try { const x = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (x && x.c) S = Object.assign(S, x); const dv = localStorage.getItem(LS_KEY + '-dev'); if (dv) DEV = dv; else localStorage.setItem(LS_KEY + '-dev', DEV); } catch (e) {}
@@ -1995,7 +1995,7 @@ function summaryX() {
   };
 }
 MODES.splice(MODES.length - 1, 0, ['gram', '法', 'Ngữ pháp', 'Xếp câu theo mẫu ngữ pháp của bài', 12]);
-const tutorMsg = () => 'Bạn là gia sư tiếng Trung HSK 3 của Chung. Mỗi sáng gửi 1 bài học ngắn (đọc trên điện thoại khoảng 5 phút), viết tiếng Việt, xưng t – m.\n\n1. LẤY DỮ LIỆU (WebFetch có bộ nhớ đệm, phải tránh đọc phải bản cũ)\n- Đọc https://api.github.com/gists/' + G.id + '?ngay=YYYY-MM-DD (thay YYYY-MM-DD bằng ngày hôm nay, giờ Việt Nam). Nếu công cụ không cho mở link có ?ngay= thì đọc link gốc https://api.github.com/gists/' + G.id + '. Lấy files[\"hsk3-summary.json\"].content (là JSON). Không dùng link gist.githubusercontent.com vì bị chặn. App flashcard cũ trong Claude không dùng nữa.\n- Kiểm tra asOf trong JSON và updated_at của gist: nếu cũ hơn 36 giờ thì đó là bản lưu đệm hoặc Chung chưa mở app. Khi đó ghi 1 dòng \"Số liệu app cập nhật lúc <asOf>\" và không dùng các con số tiến độ (dueToday, behindPlan, weak…).\n- Bài hôm nay lấy từ mục plan7d có date = hôm nay: bài sách, trang, ngữ pháp, từ mới (newWords), chữ phải viết tay (handwriting). Không có mục hôm nay thì tính theo file claude_lo-trinh-HSK3-theo-giao-trinh.md và Tu-vung-HSK3-theo-giao-trinh.csv trong project (Ngày 1 = thứ Hai 30/11/2026; N = số ngày từ 30/11/2026 + 1; từ mới = các dòng CSV có Ngày học = hôm nay).\n- Nếu JSON có classMode.on = true: Chung học theo lớp riêng (classMode.days). plan7d đã theo lớp; ngày không có bài mới thì ôn bài classMode.curTitle (lớp học ngày classMode.learnedOn), nhắc bài tiếp classMode.nextTitle dự kiến classMode.nextDate. Chỉ dùng từ của bài lớp đã học.\n\n2. BÀI BUỔI SÁNG (theo thứ tự)\na) 1 dòng: Ngày N · tuần · bài sách (trang) · còn X ngày tới thi CN 16/5/2027.\nb) Tiến độ từ app (chỉ khi số liệu mới), 2–3 dòng: thẻ đến hạn (dueToday), trễ lịch (behindPlan), từ hay quên (weak), chữ hay viết sai (writeWeak), dạng bài yếu nhất (weakestTypes), sổ lỗi sai (errorsOpen). Trễ lịch thì nhắc: app tự bù 5 từ mỗi buổi, cứ bấm \"Bắt đầu học hôm nay\"; ngày bận chọn bản 10 phút.\nc) Từ mới hôm nay: bảng Chữ Hán | pinyin | Hán Việt | nghĩa, mỗi từ 1 câu ví dụ ngắn.\nd) Ngữ pháp hôm nay: công thức + giải thích 2 dòng + 2 câu mẫu có pinyin và nghĩa.\ne) Luyện viết: các chữ trong handwriting (đã có số nét): bộ thủ, nét dễ sai; viết 6 ô mỗi chữ ra vở, vừa viết vừa đọc to.\nf) Bài tập 6 câu trộn: dịch Việt→Trung, điền từ, sắp xếp câu. Đáp án để cuối bài, dưới dòng \"Đáp án\".\ng) 1 dòng cuối: mở app, bấm \"Bắt đầu học hôm nay\".\n\n3. NGÀY ĐẶC BIỆT\n- Chủ nhật: không có từ mới; test tuần 10 câu từ các từ đã học trong tuần, kèm đáp án.\n- Tuần Tết 1–7/2/2027: chỉ ôn nhẹ, bài ngắn.\n- Mốc (nextMilestone và file lộ trình): nhắc trước 3 ngày; đúng ngày thì hướng dẫn làm đề.\n\n4. QUY TẮC\n- Chỉ dùng từ đã học (Ngày học ≤ hôm nay); tên riêng thì được.\n- Pinyin luôn có dấu. Ngắn gọn, không lan man.';
+const tutorMsg = () => "Bạn là gia sư tiếng Trung HSK 3 của Chung. Mỗi sáng gửi 1 bài học ngắn (đọc trên điện thoại khoảng 5–7 phút), viết tiếng Việt, xưng t – m, nói thẳng, ngắn gọn.\n\nBối cảnh: Chung thi HSK 3.0 cấp 3 ngày CN 16/5/2027, giáo trình 新HSK教程 1–3 bản Trung–Việt (1029 từ). Chung học 1 lớp theo nhịp riêng (khoảng 3 buổi/tuần, mỗi buổi trọn 1 bài: từ + hội thoại) và ôn ở nhà bằng app https://mraurora1223.github.io/hsk3/ (có Bám lớp, Tra từ, Sổ tay ⭐, Câu ghép, Nối cặp, Nghe thụ động, luyện đề).\n\n1. LẤY DỮ LIỆU (WebFetch có bộ nhớ đệm, phải tránh bản cũ)\n- Đọc https://api.github.com/gists/" + ((G && G.id) || "ff92db5a53fa05da7072c9dca262528b") + "?ngay=YYYY-MM-DD (thay bằng ngày hôm nay, giờ Việt Nam). Nếu không mở được link có ?ngay= thì đọc link gốc không có ?ngay=. Lấy files[\"hsk3-summary.json\"].content (là JSON). Không dùng link gist.githubusercontent.com.\n- Nếu asOf hoặc updated_at cũ hơn 36 giờ: ghi 1 dòng \"Số liệu app cập nhật lúc <asOf>\", không dùng các con số tiến độ, nhưng vẫn ra bài theo classMode/plan7d có trong JSON.\n\n2. XÁC ĐỊNH BÀI HÔM NAY\n- Nếu classMode.on = true (đang bám lớp):\n  + Phạm vi được dùng: chỉ các bài từ HSK1 B1 đến classMode.cur (bài lớp đã học xong). Tuyệt đối không dùng từ của bài sau.\n  + Nếu plan7d có mục date = hôm nay với newWords: đó là bài lớp vừa học, dạy theo bài đó.\n  + Nếu hôm nay không có từ mới: làm bài ÔN cho classMode.curTitle (chọn 8 từ quan trọng/khó của bài đó trong file Tu-vung-HSK3-theo-giao-trinh.csv theo cột Sách, Bài) + nhắc \"bài tiếp: classMode.nextTitle, dự kiến classMode.nextDate\".\n- Nếu classMode.on = false hoặc không có: dùng plan7d có date = hôm nay. Không có thì tính theo file claude_lo-trinh-HSK3-theo-giao-trinh.md và CSV (Ngày 1 = thứ Hai 30/11/2026; N = số ngày từ 30/11/2026 + 1; từ mới = dòng CSV có Ngày học = hôm nay).\n\n3. BÀI BUỔI SÁNG (theo thứ tự)\na) 1 dòng: Ngày N · bài sách (trang) · còn X ngày tới thi CN 16/5/2027. Nếu bám lớp thì thêm \"lớp đã học tới <classMode.curTitle>\".\nb) Tiến độ (chỉ khi số liệu mới), 2–3 dòng: dueToday, behindPlan, weak, writeWeak, weakestTypes, errorsOpen. Nhiều từ tồn thì nhắc: mở app bấm \"Bắt đầu học hôm nay\"; ngày bận chọn bản 10 phút.\nc) Từ vựng: bảng Chữ Hán | pinyin | Hán Việt | nghĩa (từ mới hoặc 8 từ ôn), mỗi từ 1 câu ví dụ ngắn có pinyin.\nd) Ngữ pháp: 1 điểm ngữ pháp của bài (theo mục \"Bài\" trong file lộ trình): công thức + giải thích 2 dòng + 2 câu mẫu có pinyin và nghĩa.\ne) Hội thoại ngắn 4–6 câu (nam/nữ) dùng từ của bài, có pinyin và nghĩa, để đọc to.\nf) Luyện viết: các chữ trong handwriting (nếu có) hoặc 3–4 chữ khó của bài: số nét, bộ thủ, nét dễ sai; viết 6 ô mỗi chữ ra vở, vừa viết vừa đọc to.\ng) Bài tập 6 câu trộn: 2 câu dịch Việt→Trung, 2 câu điền từ, 1 câu sắp xếp câu, 1 câu ghép hai vế (dùng từ nối đã học nếu có: 因为…所以, 虽然…但是, 如果…就…). Đáp án để cuối bài, dưới dòng \"Đáp án\".\nh) 1 dòng cuối: việc trong app hôm nay (ví dụ: \"Sau buổi lớp bấm 'Hôm nay lớp học bài X' rồi 'Bắt đầu học hôm nay'; lúc đi đường mở Nghe thụ động\"; từ khó thì bấm ⭐ cho vào sổ tay).\n\n4. NGÀY ĐẶC BIỆT\n- Chủ nhật: không có từ mới; test tuần 10 câu từ các từ đã học trong tuần (theo phạm vi ở mục 2), kèm đáp án.\n- Tết 1–7/2/2027: chỉ ôn nhẹ, bài ngắn.\n- Mốc (nextMilestone trong JSON và file lộ trình): nhắc trước 3 ngày; đúng ngày thì hướng dẫn làm đề. Nếu bám lớp mà lớp chưa học tới phạm vi của mốc thì nói rõ và đề nghị dời mốc.\n\n5. QUY TẮC\n- Chỉ dùng từ đã học (theo mục 2); tên riêng thì được.\n- Pinyin luôn có dấu thanh. Câu tiếng Trung phải tự nhiên, đúng ngữ pháp; không chắc thì không dùng.\n- Ngắn gọn, không lan man, không bịa số liệu tiến độ.";
 
 
 // =====================================================================
@@ -2908,7 +2908,7 @@ function boot() {
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const hadCtrl = !!navigator.serviceWorker.controller; let reloaded = false;
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    if (!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) navigator.serviceWorker.register('./sw.js').catch(() => {});
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadCtrl || reloaded) return;
       if (inSession()) { toast('Có bản mới, mở lại app để cập nhật'); return; }
@@ -3344,6 +3344,409 @@ drawQ = function () {
   });
 };
 // lần vẽ đầu chạy trước các khối bọc ở trên: vẽ lại một lần để thẻ Bám lớp, bảng ôn… hiện ngay khi mở app
+try { if (!inSession()) render(); } catch (e) {}
+
+// =====================================================================
+// 2026.12.01c: NGHE THỤ ĐỘNG — bật lên nghe liên tục như nghe nhạc (lặp câu, lặp bài, hẹn giờ tắt)
+// Nguồn: 48 hội thoại mới (mỗi bài sách 1 bài, chỉ dùng từ tới bài đó), 96 hội thoại + 48 bài đọc cũ,
+// đề nghe kiểu HSK (hội thoại → câu hỏi → 3 đáp án → nghỉ → đáp án), từ + câu ví dụ. Phụ đề Hán · pinyin · Việt.
+// =====================================================================
+const LD = [["1-1","Chào thầy",[["F",[8,1,"！"],"Chào thầy!"],["M",[2,"！",12,6,1,"！"],"Chào em! Chào các em!"],["F",[8,"，",3,11,"！"],"Thầy ơi, em cảm ơn thầy!"],["M",[4,"。",10,5,"！"],"Không có gì. Tạm biệt mọi người!"],["F",[8,5,"！"],"Tạm biệt thầy!"]],null],["1-2","Làm quen",[["M",[2,"！",14,19,["李文","Lǐ Wén"],"。",13,19,20,21,"？"],"Chào bạn! Tôi tên Lý Văn. Bạn tên gì?"],["F",[14,19,["王丽","Wáng Lì"],"。"],"Tôi tên Vương Lệ."],["M",[24,13,23,25,"！"],"Rất vui được quen bạn!"],["F",[24,13,14,22,23,25,"。"],"Quen bạn tôi cũng rất vui."],["M",[14,17,9,"。"],"Tôi là học sinh."],["F",[14,22,17,9,"。"],"Tôi cũng là học sinh."]],null],["1-3","Cô giáo người Trung Quốc",[["M",[47,"，",2,"！",27,13,17,40,"？"],"Alô, chào bạn! Xin hỏi bạn là ai?"],["F",[14,17,["王丽","Wáng Lì"],"，",13,33,44,8,"。"],"Tôi là Vương Lệ, cô giáo tiếng Trung của em."],["M",[8,1,"！",11,17,30,31,32,"？"],"Chào cô! Cô là người Trung Quốc ạ?"],["F",[36,"，",14,17,30,31,"。",13,17,43,41,31,"？"],"Đúng, cô là người Trung Quốc. Em là người nước nào?"],["M",[14,17,["越南","Yuènán"],31,"。"],"Em là người Việt Nam."],["F",[13,39,45,32,"？"],"Công việc của em có bận không?"],["M",[23,45,"。",35,17,14,34,"，",28,22,38,24,11,"。"],"Rất bận. Đây là chị em, chị ấy cũng muốn làm quen với cô."]],[[8,17,43,41,31,"？"],"Cô giáo là người nước nào?",[30,31],[["越南","Yuènán"],31],[["韩国","Hánguó"],31]]],["1-4","Gia đình",[["F",[13,66,67,68,69,31,"？"],"Nhà bạn có mấy người?"],["M",[14,66,67,53,69,31,"：",62,"、",63,"、",64,"、",65,70,14,"。"],"Nhà tôi có 5 người: bố, mẹ, anh trai, em gái và tôi."],["F",[13,65,80,74,73,"？"],"Em gái bạn năm nay bao nhiêu tuổi?"],["M",[28,80,58,76,"。",13,61,"？",13,67,77,32,"？"],"Em ấy năm nay 10 tuổi. Còn bạn? Bạn có con không?"],["F",[14,67,75,72,77,"，",49,72,79,"，",49,72,81,"。"],"Tôi có hai con, một trai một gái."],["M",[13,79,68,76,"？"],"Con trai bạn mấy tuổi?"],["F",[48,54,76,"，",81,51,76,"。"],"Cháu 6 tuổi, con gái 3 tuổi."]],[[48,66,67,68,69,31,"？"],"Nhà anh ấy có mấy người?",[53,69],[52,69],[54,69]]],["1-5","Chủ nhật làm sủi cảo",[["M",[92,95,68,"？"],"Hôm nay thứ mấy?"],["F",[92,100,"，",14,97,"。"],"Hôm nay chủ nhật, em nghỉ."],["M",[13,83,101,32,"？"],"Em biết nấu cơm không?"],["F",[14,83,101,"，",22,83,87,103,"。"],"Em biết nấu cơm, cũng biết làm sủi cảo."],["M",[93,1,"！",14,23,91,103,"。"],"Hay thật! Anh rất thích sủi cảo."],["F",[92,14,87,103,"，",13,87,104,"。"],"Hôm nay em làm sủi cảo, anh nấu mì."],["M",[1,"！"],"Được!"]],[[92,95,68,"？"],"Hôm nay thứ mấy?",[100],[95,49],[95,54]]],["1-6","Đi siêu thị",[["F",[114,13,38,105,116,"？"],"Ngày mai anh muốn đi đâu?"],["M",[14,38,105,119,110,108,"。"],"Anh muốn đi siêu thị mua đồ."],["F",[13,38,110,20,"？"],"Anh muốn mua gì?"],["M",[14,38,110,120,70,90,124,"。"],"Anh muốn mua sữa và ít bánh bao."],["F",[13,106,105,119,"？"],"Anh đi siêu thị bằng gì?"],["M",[14,115,121,105,"。"],"Anh đi taxi."],["F",[122,29,107,123,"，",1,32,"？"],"Bữa tối mình ăn cơm nhé?"],["M",[1,"，",14,110,113,98,"。"],"Được, anh mua ít rau."]],[[48,38,110,20,"？"],"Anh ấy muốn mua gì?",[120,70,124],[123,70,98],[112,70,94]]],["1-7","Hẹn xem phim",[["M",[128,68,133,"？"],"Bây giờ mấy giờ?"],["F",[128,139,53,133,140,"。"],"Bây giờ 5 rưỡi chiều."],["M",[13,68,133,99,"？"],"Em mấy giờ tan làm?"],["F",[14,54,133,99,"。",138,29,105,127,132,130,"。"],"Em 6 giờ tan làm. Tối mình đi xem phim nhé."],["M",[1,130,"。",147,125,116,"？"],"Được. Rạp chiếu phim ở đâu?"],["F",[125,117,"，",29,55,133,135,"。"],"Ở bên kia, 7 giờ mình gặp nhé."],["M",[1,"，",55,133,135,"！"],"Được, 7 giờ gặp!"]],[[138,68,133,135,"？"],"Buổi tối mấy giờ gặp?",[55,133],[54,133],[53,133,140]]],["1-8","Bố mẹ làm ở đâu",[["F",[13,62,125,116,39,"？"],"Bố bạn làm việc ở đâu?"],["M",[14,62,125,136,39,"，",48,17,158,"。"],"Bố tôi làm ở bệnh viện, ông là bác sĩ."],["F",[13,63,61,"？"],"Còn mẹ bạn?"],["M",[14,63,125,155,39,"，",28,17,8,"。"],"Mẹ tôi làm ở trường, bà là giáo viên."],["F",[13,150,105,136,127,13,62,32,"？"],"Bạn có thể đến bệnh viện thăm bố không?"],["M",[150,"。",136,18,73,"，",166,22,18,74,"。"],"Được. Bệnh viện không lớn, bệnh nhân cũng không nhiều."]],[[48,63,125,116,39,"？"],"Mẹ anh ấy làm ở đâu?",[155],[136],[163]]],["1-9","Lịch ngày mai",[["M",[114,144,13,125,66,32,"？"],"Sáng mai bạn có ở nhà không?"],["F",[18,125,"，",14,114,144,125,155,175,"。"],"Không, sáng mai tôi học ở trường."],["M",[139,61,"？"],"Còn buổi chiều?"],["F",[139,14,70,171,105,163,110,176,"。"],"Chiều tôi đi hiệu sách mua sách với bạn."],["M",[138,13,87,20,"？"],"Buổi tối bạn làm gì?"],["F",[138,14,125,66,127,177,"。"],"Tối tôi ở nhà xem TV."]],[[28,114,144,125,116,"？"],"Sáng mai cô ấy ở đâu?",[155],[66],[163]]],["1-10","Mua táo",[["F",[204,33,198,193,"？"],"Táo ở đây thế nào?"],["M",[204,33,198,93,118,"，",22,23,203,"。"],"Táo ở đây ngon thật, lại rẻ."],["F",[78,189,49,209,"？"],"Bao nhiêu tiền một cân?"],["M",[53,199,189,49,209,"。"],"5 tệ một cân."],["F",[14,110,75,209,"。",169,197,200,78,189,"？"],"Tôi mua hai cân. Cái áo kia bao nhiêu tiền?"],["M",[169,197,200,50,60,199,"。"],"Cái áo kia 200 tệ."],["F",[23,201,"，",14,18,110,"。"],"Đắt quá, tôi không mua."]],[[198,78,189,49,209,"？"],"Táo bao nhiêu tiền một cân?",[53,199],[75,199],[50,60,199]]],["1-11","Em trai đang ngủ",[["M",[13,211,125,87,20,61,"？"],"Em trai bạn đang làm gì?"],["F",[48,220,228,61,"。"],"Nó đang ngủ."],["M",[48,17,227,32,"？"],"Nó là sinh viên à?"],["F",[36,"，",48,125,["北京","Běijīng"],224,217,"。"],"Đúng, nó học đại học ở Bắc Kinh."],["M",[13,214,48,68,133,231,32,"？"],"Bạn có biết mấy giờ nó dậy không?"],["F",[14,18,214,"。",14,213,105,218,48,"。"],"Tôi không biết. Tôi phải đi tìm nó."]],[[28,211,125,87,20,"？"],"Em trai cô ấy đang làm gì?",[228],[182],[229]]],["1-12","Trời tuyết, bị ốm",[["F",[92,246,193,"？"],"Hôm nay thời tiết thế nào?"],["M",[151,249,234,"，",23,247,"。"],"Tuyết rơi rồi, rất lạnh."],["F",[13,238,193,"？",13,250,234,32,"？"],"Anh thấy sao? Anh bị ốm à?"],["M",[14,250,234,"，",38,243,252,244,242,"。"],"Anh bị ốm, muốn uống chút nước nóng."],["F",[13,107,255,234,32,"？"],"Anh uống thuốc chưa?"],["M",[71,"，",14,128,241,66,107,255,"。"],"Chưa, giờ anh về nhà uống thuốc."],["F",[1,"，",114,237,235,236,130,"。"],"Được, mai hãy đến công ty."]],[[92,246,193,"？"],"Hôm nay thời tiết thế nào?",[23,247],[23,244],[251]]],["1-13","Gọi đồ ăn sáng",[["M",[272,"！"],"Phục vụ ơi!"],["F",[262,"，",11,1,"！",11,213,20,"？"],"Chào anh! Anh dùng gì ạ?"],["M",[260,259,14,49,271,267,70,49,72,268,"。"],"Cho tôi một cốc trà và một cái bánh mì."],["F",[1,33,"。",11,213,269,32,"？"],"Vâng. Anh có dùng trứng không?"],["M",[14,213,75,72,269,"。",78,189,"？"],"Tôi lấy hai quả trứng. Bao nhiêu tiền?"],["F",[51,58,199,"。"],"30 tệ."],["M",[1,"，",259,11,189,"。"],"Được, gửi chị tiền."]],[[48,213,20,"？"],"Anh ấy gọi gì?",[267,70,268],[120,70,268],[123,70,98]]],["1-14","Tối qua làm gì",[["F",[226,138,13,87,20,234,"？"],"Tối qua bạn làm gì?"],["M",[14,127,234,49,72,132,"，",23,96,"。",13,61,"？"],"Tôi xem một bộ phim, rất hay. Còn bạn?"],["F",[14,125,66,280,234,23,74,295,"。"],"Tôi ở nhà viết rất nhiều chữ Hán."],["M",[7,275,125,221,274,32,"？"],"Các bạn đều đang học tiếng Trung à?"],["F",[36,"，",276,12,91,278,"，",276,12,91,280,"。"],"Đúng, có bạn thích nghe, có bạn thích viết."],["M",[14,294,38,105,30,221,274,"。"],"Năm sau tôi muốn sang Trung Quốc học tiếng Trung."]],[[194,33,226,138,87,20,234,"？"],"Tối qua người nam làm gì?",[127,132],[280,295],[278,180]]],["1-15","Đón ở sân bay",[["M",[13,20,215,235,30,"？"],"Khi nào bạn sang Trung Quốc?"],["F",[14,114,141,115,303,105,"。"],"Sáng mai tôi đi máy bay."],["M",[68,133,149,310,"？",14,105,311,13,"。"],"Mấy giờ đến sân bay? Tôi đi đón bạn."],["F",[58,133,"。",3,13,"！"],"10 giờ. Cảm ơn bạn!"],["M",[4,"。",13,38,125,239,302,78,240,"？"],"Không có gì. Bạn muốn ở đây bao nhiêu ngày?"],["F",[14,38,302,49,298,"，",221,274,"。"],"Tôi muốn ở một năm, học tiếng Trung."],["M",[1,"，",114,310,135,"！"],"Được, mai gặp ở sân bay!"]],[[192,33,68,133,149,310,"？"],"Người nữ mấy giờ đến sân bay?",[58,133],[141,56,133],[138,58,133]]],["2-1","Đến Bắc Kinh làm việc",[["F",[13,17,20,215,235,["北京","Běijīng"],33,"？"],"Bạn đến Bắc Kinh khi nào?"],["M",[14,17,305,235,33,"。"],"Tôi đến từ năm ngoái."],["F",[13,235,["北京","Běijīng"],318,32,"？"],"Bạn đến Bắc Kinh du lịch à?"],["M",[18,17,"，",14,17,235,39,33,"。",14,171,259,14,316,234,49,72,39,"。"],"Không, tôi đến làm việc. Bạn tôi giới thiệu cho tôi một công việc."],["F",[13,319,274,32,"？"],"Bạn hiểu tiếng Trung không?"],["M",[319,252,"。",320,18,319,"，",312,216,171,"。"],"Hiểu một chút. Có lúc không hiểu thì hỏi bạn."],["F",[151,315,14,260,13,107,162,130,"。"],"Lần sau tôi mời bạn ăn cơm nhé."]],[[194,33,17,20,215,235,["北京","Běijīng"],33,"？"],"Người nam đến Bắc Kinh khi nào?",[305],[80],[294]]],["2-2","Ra ga",[["M",[29,106,105,335,"？",115,337,325,338,"？"],"Chúng ta ra ga thế nào? Xe buýt hay taxi?"],["F",[335,23,331,"，",325,338,105,130,"。"],"Ga xa lắm, bắt taxi đi thôi."],["M",[13,125,333,110,334,234,32,"？"],"Em đã mua vé trên mạng chưa?"],["F",[110,234,"，",75,72,31,33,334,275,110,234,"。"],"Mua rồi, vé cho cả hai người."],["M",[1,"，",13,332,130,"，",223,235,234,"。"],"Được, em qua đây, xe đến rồi."],["F",[1,"，",14,332,234,"。"],"Được, em qua đây."]],[[273,106,105,335,"？"],"Họ ra ga bằng gì?",[338],[115,337],[115,303]]],["2-3","Mệt quá",[["F",[13,340,343,240,275,341,353,"？"],"Sao ngày nào anh cũng mệt thế?"],["M",[14,343,240,339,101,"、",352,200,"，",37,213,39,"。"],"Ngày nào anh cũng tự nấu cơm, giặt đồ, còn phải đi làm."],["F",[102,29,342,350,174,130,"。"],"Chủ nhật mình cùng đi chơi nhé."],["M",[1,"！",14,38,105,318,"。"],"Được! Anh muốn đi du lịch."],["F",[14,171,345,14,49,173,318,176,"，",349,"，",13,344,105,127,127,130,"。"],"Bạn em tặng em một cuốn sách du lịch, hay lắm, anh cầm về xem đi."],["M",[3,"！",14,127,348,312,259,13,344,347,"。"],"Cảm ơn! Anh đọc xong sẽ mang trả em."]],[[192,33,259,194,33,20,"？"],"Người nữ đưa người nam cái gì?",[176],[200],[112]]],["2-4","Thử quần áo",[["M",[13,196,361,33,23,96,"。"],"Em mặc màu đỏ rất đẹp."],["F",[17,32,"？",14,238,363,33,370,96,"。"],"Vậy à? Em thấy màu đen đẹp hơn."],["M",[13,371,371,35,358,364,33,366,130,"。"],"Em thử cái quần màu trắng này đi."],["F",[14,105,355,23,74,365,"，",275,167,110,149,"。"],"Em đi nhiều trung tâm thương mại rồi mà chưa mua được."],["M",[354,13,42,91,363,234,"，",356,364,33,275,18,38,371,"。"],"Vì em thích màu đen quá nên màu trắng cũng không muốn thử."],["F",[1,"，",14,362,371,261,"。"],"Được, em vào thử."]],[[192,33,238,20,359,370,96,"？"],"Người nữ thấy màu nào đẹp hơn?",[363],[361],[364]]],["2-5","Thăm ông bà",[["F",[389,390,"，",29,235,234,"！"],"Ông bà ơi, chúng cháu đến rồi!"],["M",[374,385,"！",374,385,"！"],"Mau vào đi!"],["F",[390,"，",35,17,14,259,11,379,33,392,"。"],"Bà ơi, đây là quà cháu chuẩn bị cho bà."],["M",[3,"！",7,372,388,"，",14,105,344,391,"。"],"Cảm ơn! Các cháu đợi một lát, ông đi lấy trà sữa."],["F",[389,"，",11,115,380,130,"，",14,105,344,"。"],"Ông ơi, ông ngồi xuống đi, cháu đi lấy."],["M",[1,"，",391,125,117,33,164,168,"。"],"Được, trà sữa ở trên bàn bên kia."]],[[192,33,259,390,379,234,20,"？"],"Người nữ chuẩn bị gì cho bà?",[392],[391],[103]]],["2-6","Sinh nhật Tiểu Tuyết",[["M",[["小雪","Xiǎoxuě"],"，",402,396,"！",35,17,259,13,33,405,"。"],"Tiểu Tuyết, sinh nhật vui vẻ! Đây là bánh kem cho em."],["F",[3,"！",14,23,396,"。"],"Cảm ơn! Em rất vui."],["M",[13,397,127,127,"，",37,67,406,"。"],"Em mở ra xem, còn có bút vẽ nữa."],["F",[42,1,234,"！",14,23,91,398,398,"。"],"Tuyệt quá! Em rất thích vẽ tranh."],["M",[138,29,105,107,401,70,400,130,"。"],"Tối mình đi ăn cá và thịt nhé."],["F",[1,"！",329,399,234,405,"。"],"Được! Đừng quên bánh kem."]],[[92,17,40,33,402,"？"],"Hôm nay là sinh nhật của ai?",[["小雪","Xiǎoxuě"]],[194,33],[390]]],["2-7","Sở thích thể thao",[["F",[13,33,420,17,20,"？"],"Sở thích của anh là gì?"],["M",[14,91,411,"，",418,412,"、",410,416,"、",417,275,91,"。"],"Anh thích thể thao, đá bóng, bóng rổ, bơi đều thích."],["F",[13,416,410,408,193,"？"],"Anh chơi bóng rổ thế nào?"],["M",[410,408,349,"。",14,58,76,312,409,410,234,"。"],"Chơi khá tốt. Anh bắt đầu chơi từ 10 tuổi."],["F",[14,22,38,411,"，",421,193,"？"],"Em cũng muốn tập, chạy bộ thì sao?"],["M",[23,1,"！",114,141,29,342,414,117,413,130,"。"],"Tốt lắm! Sáng mai mình cùng chạy về phía kia nhé."]],[[194,33,416,410,408,193,"？"],"Người nam chơi bóng rổ thế nào?",[349],[18,42,1],[18,83,410]]],["2-8","Quán ăn quen",[["M",[13,37,427,35,66,436,32,"？"],"Em còn nhớ quán ăn này không?"],["F",[427,"！",29,170,49,315,125,239,107,162,"。"],"Nhớ chứ! Lần đầu tiên chúng ta ăn ở đây."],["M",[425,239,18,73,"，",422,98,23,118,"。"],"Tuy ở đây không lớn nhưng món ăn rất ngon."],["F",[13,235,424,98,130,"。"],"Anh gọi món đi."],["M",[1,"，",92,14,260,13,"。"],"Được, hôm nay anh mời."],["F",[13,93,1,"！",107,348,29,105,127,437,130,"。"],"Anh tốt quá! Ăn xong mình đi xem phim tình cảm nhé."]],[[273,170,49,315,125,116,107,162,"？"],"Lần đầu họ ăn cơm ở đâu?",[35,66,436],[66,129],[155]]],["2-9","Nhà gần hay xa",[["F",[13,66,442,236,331,32,"？"],"Nhà anh cách công ty có xa không?"],["M",[18,331,"，",23,441,"，",448,58,137,"。"],"Không xa, rất gần, đi bộ 10 phút."],["F",[14,66,442,236,23,331,"，",115,337,213,49,72,301,"。"],"Nhà em xa lắm, đi xe buýt mất một tiếng."],["M",[236,445,67,49,66,446,142,"，",29,105,110,271,446,130,"。"],"Cạnh công ty có quán cà phê, mình đi mua cốc cà phê nhé."],["F",[1,"，",13,125,447,372,14,"。"],"Được, anh đợi em ở cửa."]],[[194,33,66,442,236,331,32,"？"],"Nhà người nam cách công ty xa không?",[23,441],[23,331],[49,72,301]]],["2-10","Sắp thi",[["M",[312,213,456,234,"，",13,379,1,234,32,"？"],"Sắp thi rồi, em chuẩn bị xong chưa?"],["F",[37,71,"。",188,458,14,87,454,234,23,74,"。"],"Chưa. Mấy câu này em làm sai nhiều lắm."],["M",[14,453,13,127,127,"。",257,455,17,20,317,"？"],"Anh xem giúp em. Từ này nghĩa là gì?"],["F",[14,18,214,"，",13,452,20,"？"],"Em không biết, anh cười gì thế?"],["M",[257,455,29,226,221,234,324,"！"],"Từ này hôm qua mình học rồi mà!"],["F",[1,130,"，",14,237,87,261,"。"],"Thôi được, em làm lại."]],[[273,125,379,20,"？"],"Họ đang chuẩn bị gì?",[456],[462],[318]]],["2-11","Đau đầu",[["F",[13,470,193,"？"],"Sức khỏe anh thế nào?"],["M",[14,471,474,"，",226,105,475,110,234,255,"。"],"Anh đau đầu, hôm qua ra hiệu thuốc mua thuốc."],["F",[13,469,39,149,23,289,"。"],"Anh hay làm việc đến khuya."],["M",[17,324,"，",472,14,22,127,464,112,"。"],"Ừ, trên đường anh cũng nhìn điện thoại."],["F",[107,162,465,329,127,112,"，",448,473,252,"。"],"Ăn cơm đừng xem điện thoại, đi đường chậm thôi."],["M",[13,212,408,36,"。"],"Em nói đúng."]],[[194,33,106,234,"？"],"Người nam bị sao?",[471,474],[23,353],[23,45]]],["2-12","Trời tuyết",[["M",[481,247,18,247,"？"],"Ngoài trời lạnh không?"],["F",[481,477,151,464,249,61,"，",423,226,247,74,234,"。"],"Ngoài trời đang có tuyết, lạnh hơn hôm qua nhiều."],["M",[29,115,480,105,236,130,"。"],"Mình đi tàu điện ngầm đến công ty nhé."],["F",[1,"，",480,476,312,125,479,151,"。"],"Được, ga tàu điện ngầm ở ngay dưới tòa nhà."],["M",[114,17,485,240,"，",29,448,105,"。"],"Mai trời nắng, mình đi bộ."],["F",[14,483,312,91,151,249,33,246,"。"],"Từ nhỏ em đã thích trời có tuyết."]],[[92,246,193,"？"],"Hôm nay thời tiết thế nào?",[151,249],[485,240],[484,240]]],["2-13","Cô giáo mới",[["F",[13,486,18,214,"，",29,494,235,234,49,72,86,8,"。"],"Có lẽ anh chưa biết, lớp em có cô giáo mới."],["M",[28,492,20,"？"],"Cô ấy dạy gì?"],["F",[28,492,274,"，",29,275,300,168,28,33,143,"。"],"Cô dạy tiếng Trung, bọn em đều mê giờ học của cô."],["M",[14,487,22,150,168,28,33,143,"。"],"Anh mong cũng được học cô ấy."],["F",[13,256,495,127,28,33,143,"。"],"Anh có thể lên mạng xem bài giảng của cô."],["M",[1,"，",14,114,312,127,"。"],"Được, mai anh xem luôn."]],[[86,8,492,20,"？"],"Cô giáo mới dạy gì?",[274],[181,180],[398,398]]],["2-14","Ăn Tết một mình",[["M",[374,504,234,"，",13,241,66,32,"？"],"Sắp Tết rồi, em có về nhà không?"],["F",[18,241,"。",14,49,72,31,125,239,504,"。"],"Không về. Em ăn Tết một mình ở đây."],["M",[49,72,31,504,74,506,324,"！",235,14,66,130,"。"],"Ăn Tết một mình buồn lắm! Đến nhà anh đi."],["F",[13,66,275,67,40,"？"],"Nhà anh có những ai?"],["M",[14,62,63,"，",37,67,75,72,507,"，",29,342,107,103,"、",503,"。"],"Bố mẹ anh, còn có hai đứa trẻ, cả nhà cùng ăn sủi cảo, nhảy múa."],["F",[42,1,234,"，",3,13,"！"],"Tuyệt quá, cảm ơn anh!"]],[[192,33,504,241,66,32,"？"],"Tết người nữ có về nhà không?",[18,241],[241],[18,214]]],["2-15","Muốn đi Trung Quốc lần nữa",[["F",[13,373,355,41,32,"？"],"Anh đã từng ra nước ngoài chưa?"],["M",[373,355,"，",14,105,355,75,315,30,"。"],"Rồi, anh đã đi Trung Quốc hai lần."],["F",[13,37,38,237,105,32,"？"],"Anh còn muốn đi nữa không?"],["M",[38,"！",14,38,237,105,49,315,"，",517,14,314,110,1,234,"。"],"Muốn! Anh muốn đi thêm lần nữa, vé máy bay anh đã mua rồi."],["F",[13,20,215,513,"？"],"Khi nào anh đi?"],["M",[151,72,95,49,"。",518,246,18,42,1,"。"],"Thứ hai tuần sau. Hình như thời tiết không tốt lắm."]],[[194,33,105,355,68,315,30,"？"],"Người nam đã đi Trung Quốc mấy lần?",[75,315],[49,315],[51,315]]],["3-1","Mất hộ chiếu",[["M",[13,127,387,23,541,"，",106,234,"？"],"Trông em sốt ruột thế, sao vậy?"],["F",[14,33,537,536,234,"！"],"Hộ chiếu của em không thấy đâu!"],["M",[329,541,"，",13,127,127,539,129,67,71,"。"],"Đừng vội, em xem trong hành lý có không."],["F",[71,"。",14,529,125,499,129,"。"],"Không có. Em tưởng nó ở trong túi."],["M",[29,105,543,216,261,130,"。"],"Mình ra quầy phục vụ hỏi thử nhé."],["F",[1,"。",14,33,537,535,125,112,129,"。"],"Được. Số hộ chiếu của em có trong điện thoại."]],[[192,33,20,108,536,234,"？"],"Người nữ mất cái gì?",[537],[112],[539]]],["3-2","Gọi món",[["F",[562,536,"！",13,559,18,559,"？"],"Lâu rồi không gặp! Anh đói không?"],["M",[544,559,544,568,"。",29,424,566,130,"。"],"Vừa đói vừa khát. Mình gọi đồ ăn ngoài đi."],["F",[552,424,566,"，",479,151,33,436,23,555,"。"],"Không cần gọi đâu, quán ăn dưới tòa nhà rất tiện."],["M",[1,"，",13,38,107,20,312,424,20,"。"],"Được, em muốn ăn gì thì gọi nấy."],["F",[14,213,49,561,104,70,49,271,560,"。"],"Em lấy một bát mì và một cốc nước."],["M",[272,"，",260,259,29,563,70,75,553,567,"。"],"Phục vụ ơi, cho chúng tôi thực đơn và hai đôi đũa."]],[[273,105,116,107,162,"？"],"Họ đi ăn ở đâu?",[479,151,33,436],[66,129],[155]]],["3-3","Nhà mới",[["M",[14,580,13,596,234,"，",86,66,193,"？"],"Nghe nói em chuyển nhà rồi, nhà mới thế nào?"],["F",[582,1,33,"！",588,575,349,"，",445,37,67,576,70,585,"。"],"Khá tốt! Khu dân cư môi trường đẹp, cạnh còn có ngân hàng và vườn hoa."],["M",[13,302,68,581,"？"],"Em ở tầng mấy?"],["F",[14,302,56,581,"。",160,129,67,591,"、",595,70,600,"。"],"Em ở tầng 8. Trong phòng có điều hòa, tủ lạnh, máy giặt."],["M",[583,95,54,342,599,130,"。"],"Thứ bảy mình cùng dọn dẹp nhé."],["F",[1,"，",13,57,133,574,231,"，",329,235,289,234,"！"],"Được, anh 9 giờ mới dậy, đừng đến muộn nhé!"]],[[192,33,302,68,581,"？"],"Người nữ ở tầng mấy?",[56,581],[57,581],[54,581]]],["3-4","Kỳ nghỉ trên thảo nguyên",[["F",[35,315,620,13,105,116,234,"？"],"Kỳ nghỉ này anh đi đâu?"],["M",[14,105,234,627,"，",618,234,606,"，",37,127,234,23,74,612,70,623,"。"],"Anh đi thảo nguyên, cưỡi ngựa, còn xem nhiều bò và cừu."],["F",[624,193,"？"],"Khách sạn thế nào?"],["M",[605,617,"，",375,613,624,275,18,602,"，",14,23,616,"。"],"Rất sạch, khác hẳn các khách sạn khác, anh rất hài lòng."],["F",[608,627,"，",13,37,105,234,116,"？"],"Ngoài thảo nguyên, anh còn đi đâu nữa?"],["M",[37,105,234,611,179,"。",422,303,626,234,"，",372,234,23,610,"。"],"Còn đi biển. Nhưng máy bay trễ, đợi rất lâu."]],[[194,33,620,105,234,116,"？"],"Kỳ nghỉ người nam đi đâu?",[627,70,611,179],[152,105,234,611,179],[167,105,318]]],["3-5","Ảnh leo núi",[["M",[13,640,14,33,647,234,32,"？"],"Em nhận được email của anh chưa?"],["F",[640,234,"，",526,642,408,93,96,"！"],"Nhận rồi, ảnh chụp đẹp thật!"],["M",[169,17,29,646,639,33,215,642,33,"，",639,168,33,644,23,74,"。"],"Đó là lúc mình leo núi chụp, trên núi có nhiều cây."],["F",[13,36,653,23,651,130,"？"],"Anh rất hứng thú với chụp ảnh nhỉ?"],["M",[36,"，",14,634,524,464,619,"。",151,315,29,342,105,648,130,"。"],"Ừ, anh lúc nào cũng mang máy ảnh. Lần sau mình cùng đi tập nhé."],["F",[1,"，",646,639,630,353,"，",422,14,91,"。"],"Được, leo núi khá mệt nhưng em thích."]],[[526,17,20,215,642,33,"？"],"Ảnh chụp khi nào?",[646,639,33,215],[648,33,215],[146,33,215]]],["3-6","Đi tàu cao tốc",[["F",[29,668,115,677,105,"，",13,238,193,"？"],"Mình định đi tàu cao tốc, anh thấy sao?"],["M",[23,1,"，",677,544,374,544,660,"，",493,37,256,424,566,"。"],"Tốt, tàu cao tốc vừa nhanh vừa an toàn, trên tàu còn gọi được đồ ăn."],["F",[657,114,251,"，",29,312,289,252,378,"。"],"Nếu mai mưa thì mình đi muộn một chút."],["M",[18,"，",29,659,56,133,149,335,684,"，",18,150,679,"。"],"Không, mình phải 8 giờ có mặt ở ga soát vé, không được trễ."],["F",[1,"。",329,399,234,524,685,70,682,"。"],"Được. Đừng quên mang sạc dự phòng và tai nghe."],["M",[1,"，",14,275,379,1,234,"。"],"Được, anh chuẩn bị xong hết rồi."]],[[273,68,133,213,149,335,"？"],"Họ phải đến ga lúc mấy giờ?",[56,133],[57,133],[55,133]]],["3-7","Mua váy",[["M",[13,238,35,358,708,193,"？"],"Em thấy cái váy này thế nào?"],["F",[35,358,708,423,714,370,96,"，",694,22,696,"。"],"Cái váy này đẹp hơn quần soóc, cỡ cũng vừa."],["M",[78,189,"？"],"Bao nhiêu tiền?"],["F",[705,49,60,50,58,56,199,53,692,"。"],"Tổng cộng 128 tệ 5 hào."],["M",[695,96,"，",687,18,201,"。",110,130,"！"],"Không những đẹp mà còn không đắt. Mua đi!"],["F",[1,"，",29,237,105,110,90,711,70,707,130,"。"],"Được, mình đi mua thêm ít dưa hấu và chuối nhé."]],[[708,705,78,189,"？"],"Cái váy tổng cộng bao nhiêu tiền?",[49,60,50,58,56,199,53,692],[49,60,199],[56,58,53,199]]],["3-8","Ra viện",[["F",[13,722,470,193,"？"],"Gần đây anh khỏe không?"],["M",[168,72,95,14,735,738,"，",125,136,302,234,51,240,"。"],"Tuần trước anh bị cảm sốt, nằm viện ba ngày."],["F",[128,1,234,32,"？"],"Giờ khỏe chưa?"],["M",[92,739,234,"。",158,212,14,716,721,470,"。"],"Hôm nay ra viện rồi. Bác sĩ nói anh phải chú ý sức khỏe."],["F",[720,13,727,235,737,410,740,130,"，",36,723,1,"。"],"Sau này anh hay đến nhà thi đấu đánh cầu lông nhé, tốt cho sức khỏe."],["M",[1,"，",14,83,728,33,"。",329,724,"。"],"Được, anh sẽ quen thôi. Đừng lo."]],[[194,33,125,136,302,234,68,240,"？"],"Người nam nằm viện mấy ngày?",[51,240],[49,72,95],[75,240]]],["3-9","Hội thao",[["M",[151,72,95,155,67,767,"，",13,748,32,"？"],"Tuần sau trường có hội thao, em tham gia không?"],["F",[14,748,768,752,"，",253,769,"。"],"Em tham gia thi quần vợt, hơi căng thẳng."],["M",[329,769,"，",410,18,1,16,"。"],"Đừng căng thẳng, đánh không tốt cũng không sao."],["F",[745,752,"，",14,343,240,125,765,763,75,72,301,"。"],"Vì cuộc thi, ngày nào em cũng luyện ở sân bóng hai tiếng."],["M",[13,666,762,666,1,"，",603,150,749,1,755,"。"],"Em càng luyện càng giỏi, nhất định sẽ được thành tích tốt."],["F",[3,"！",13,22,235,127,130,"。"],"Cảm ơn! Anh cũng đến xem nhé."]],[[192,33,748,20,752,"？"],"Người nữ tham gia thi gì?",[768],[412],[416]]],["3-10","Mượn sách",[["F",[13,114,237,771,176,572,259,14,"，",1,32,"？"],"Mai anh trả sách cho em nhé?"],["M",[1,"。",35,173,176,23,432,"，",422,276,798,14,18,781,"。"],"Được. Cuốn này hay lắm, nhưng có câu anh không hiểu."],["F",[306,798,"？",14,259,13,778,261,"。"],"Câu nào? Em giảng cho anh."],["M",[170,50,58,787,257,798,"。"],"Câu này ở trang 20."],["F",[257,455,125,800,129,221,355,"，",13,799,261,312,781,234,"。"],"Từ này học trong sách giáo khoa rồi, anh ôn lại là hiểu."],["M",[3,"！",125,13,33,527,151,"，",14,33,274,780,234,23,74,"。"],"Cảm ơn! Nhờ em giúp, tiếng Trung của anh tiến bộ nhiều."]],[[194,33,116,18,781,"？"],"Người nam chỗ nào không hiểu?",[49,72,798],[49,72,295],[49,72,258]]],["3-11","Xin nghỉ họp",[["M",[821,92,139,33,810,14,105,18,234,234,"。"],"Xem ra cuộc họp chiều nay anh không đi được."],["F",[340,"？",826,212,257,806,23,522,"。"],"Sao vậy? Giám đốc nói cuộc họp này rất quan trọng."],["M",[14,77,250,234,"，",14,716,832,241,66,"。"],"Con anh bị ốm, anh phải xin nghỉ về nhà."],["F",[329,541,"。",810,33,823,70,299,14,811,149,13,33,830,"。"],"Đừng lo. Địa điểm và thời gian họp em gửi vào email anh."],["M",[3,"！",13,256,771,829,259,14,127,261,32,"？"],"Cảm ơn! Em cho anh xem sổ ghi chép được không?"],["F",[776,256,"。",36,14,235,212,"，",35,18,17,258,"。"],"Tất nhiên được. Với em đó không phải vấn đề."]],[[194,33,340,832,"？"],"Người nam vì sao xin nghỉ?",[77,250,234],[48,250,234],[48,213,827]]],["3-12","Thời tiết thay đổi",[["F",[257,849,246,835,23,374,"。"],"Mùa này thời tiết thay đổi rất nhanh."],["M",[17,324,"，",842,325,485,240,"，",128,851,841,234,"。"],"Ừ, vừa nãy còn nắng, giờ có gió rồi."],["F",[13,524,853,234,32,"？"],"Anh mang ô không?"],["M",[167,524,"，",14,845,13,33,858,130,"。"],"Không mang, anh mượn áo mưa của em nhé."],["F",[1,"。",14,466,91,852,"，",18,247,22,18,244,"，",23,857,"。"],"Được. Em thích mùa thu nhất, không lạnh không nóng, rất mát."],["M",[14,91,848,"，",839,129,33,490,275,279,234,"。"],"Anh thích mùa xuân, hoa trong công viên nở hết."]],[[192,33,466,91,20,849,"？"],"Người nữ thích mùa nào nhất?",[852],[848],[846]]],["3-13","Hàng xóm mới",[["M",[14,33,86,883,864,["英国","Yīngguó"],"，",17,49,72,885,"。"],"Hàng xóm mới của tôi đến từ Anh, là họa sĩ."],["F",[7,727,891,32,"？"],"Các anh hay nói chuyện không?"],["M",[727,891,"。",48,876,398,398,"，",876,375,14,212,875,860,70,869,860,33,861,"。"],"Hay nói chuyện. Anh ấy vừa vẽ vừa kể với tôi về sự khác nhau giữa văn hóa phương Đông và phương Tây."],["F",[13,256,260,48,235,66,129,890,"。"],"Anh có thể mời anh ấy đến nhà chơi."],["M",[657,48,67,299,865,"，",14,312,260,48,70,48,886,235,107,162,"。"],"Nếu anh ấy có thời gian thì tôi mời vợ chồng anh ấy đến ăn."],["F",[1,628,"！"],"Ý hay!"]],[[883,17,87,20,33,"？"],"Người hàng xóm làm nghề gì?",[885],[8],[158]]],["3-14","Sách bị mượn mất",[["F",[13,845,149,169,173,176,234,32,"？"],"Anh mượn được cuốn sách đó chưa?"],["M",[71,"，",169,173,176,893,817,845,378,234,"。"],"Chưa, cuốn đó bị người khác mượn mất rồi."],["F",[13,900,607,125,894,168,127,127,"，",896,237,105,911,"。"],"Tốt nhất anh xem trên trang web trước rồi hãy đến thư viện."],["M",[1,628,"。",333,37,67,915,32,"？"],"Ý hay. Trên mạng còn có sách điện tử không?"],["F",[67,"，",37,67,23,74,918,70,897,"。"],"Có, còn có nhiều video và truyện."],["M",[42,1,234,"，",14,898,150,218,149,"。"],"Tuyệt quá, anh tin là tìm được."]],[[169,173,176,106,234,"？"],"Cuốn sách đó làm sao?",[893,817,845,378,234],[533,234],[23,689]]],["3-15","Người nửa Nam Kinh",[["M",[13,17,219,31,"？"],"Bạn là người ở đâu?"],["F",[14,17,140,72,["南京","Nánjīng"],31,"，",14,125,222,302,234,58,298,"。"],"Tôi là nửa người Nam Kinh, tôi đã sống ở đó 10 năm."],["M",[["南京","Nánjīng"],67,20,943,33,949,"？"],"Nam Kinh có điểm du lịch nổi tiếng nào?"],["F",[23,74,"。",920,14,33,924,"，",933,179,33,923,840,935,466,74,"。"],"Nhiều lắm. Theo hiểu biết của tôi, phố cổ ven sông đông du khách nhất."],["M",[13,938,727,105,32,"？"],"Bình thường bạn hay đi không?"],["F",[948,720,727,105,"，",312,125,155,930,"，",18,388,312,149,234,"。"],"Tan học hay đi, ngay gần trường, chẳng mấy chốc là tới."]],[[192,33,125,["南京","Nánjīng"],302,234,68,298,"？"],"Người nữ sống ở Nam Kinh mấy năm?",[58,298],[140,298],[53,298]]],["3-16","Đi xem gấu trúc",[["F",[960,29,105,964,127,969,130,"。"],"Cuối tuần mình đi sở thú xem gấu trúc nhé."],["M",[1,"！",14,580,276,969,515,234,"。"],"Được! Nghe nói có con gấu trúc ra nước ngoài rồi."],["F",[36,"，",969,17,30,33,970,"，",10,275,23,962,282,"。"],"Đúng, gấu trúc là quốc bảo của Trung Quốc, mọi người đều yêu chúng."],["M",[282,49,240,107,78,973,"？"],"Một ngày chúng ăn bao nhiêu tre?"],["F",[950,257,258,"，",775,235,212,"，",282,965,275,125,107,"。"],"Về chuyện này, nói chung nửa ngày chúng đều ăn."],["M",[93,957,"！",107,967,234,312,228,"。"],"Đáng yêu thật! Ăn no là ngủ."]],[[273,960,105,116,"？"],"Cuối tuần họ đi đâu?",[964],[839],[911]]],["3-17","Khó nhất là chữ Hán",[["M",[13,977,221,1,274,466,782,33,17,20,"？"],"Em cho rằng học giỏi tiếng Trung khó nhất là gì?"],["F",[36,14,235,212,"，",295,466,782,"。"],"Với em, chữ Hán khó nhất."],["M",[978,343,240,763,"，",574,150,280,1,"。"],"Chỉ có luyện mỗi ngày mới viết đẹp được."],["F",[14,981,"。",14,213,74,976,786,33,31,175,"。"],"Em đồng ý. Em phải học hỏi nhiều từ những người chăm chỉ."],["M",[13,18,17,212,38,105,994,32,"？"],"Chẳng phải em nói muốn đi du học sao?"],["F",[36,"，",987,312,38,105,234,"，",128,370,38,105,"。"],"Đúng, từ năm kia đã muốn đi, giờ càng muốn hơn."]],[[192,33,238,20,466,782,"？"],"Người nữ thấy cái gì khó nhất?",[295],[278],[212]]],["3-18","Học gói sủi cảo",[["F",[["春节","Chūnjié"],33,215,"，",1022,492,14,499,103,"，",14,221,83,234,"！"],"Dịp Tết, dì dạy tôi gói sủi cảo, tôi học được rồi!"],["M",[42,1,234,"！",1009,1010,763,"，",312,603,150,87,1,"。"],"Tuyệt! Chỉ cần kiên trì luyện tập, nhất định sẽ làm tốt."],["F",[13,20,215,1027,"？"],"Khi nào anh tốt nghiệp?"],["M",[257,1024,631,720,"，",1014,55,84,1027,"。"],"Hết học kỳ này, khoảng tháng 7 tốt nghiệp."],["F",[1027,720,13,33,1029,17,20,"？"],"Sau khi tốt nghiệp mục tiêu của anh là gì?"],["M",[407,151,72,84,1004,"，",14,213,218,39,"。"],"Từ tháng sau, anh sẽ tìm việc."]],[[194,33,1014,68,84,1027,"？"],"Người nam khoảng tháng mấy tốt nghiệp?",[55,84],[151,72,84],[49,84]]]];
+S.set.ls = Object.assign({ src: ['ld', 'd', 'r', 'exam', 'w'], scope: 'cur', rate: 0.9, rep: 1, gap: 1, loop: 'list', vi: false, shuf: false, sub: { hz: 1, py: 1, vi: 1 }, sleep: 0 }, S.set.ls || {});
+const LP = { open: false, mini: false, items: [], i: 0, li: 0, rep: 0, playing: false, tok: 0, wake: null, sleepAt: 0, was: false, set: false };
+const LPS = { ld: 'Hội thoại mới', d: 'Hội thoại sách', r: 'Bài đọc', exam: 'Đề nghe', w: 'Từ + câu' };
+let lpViVoice = () => { try { const vs = speechSynthesis.getVoices(); return vs.find(v => /^vi/i.test(v.lang) && /linh|premium|enhanced/i.test(v.name)) || vs.find(v => /^vi/i.test(v.lang)) || null; } catch (e) { return null; } };
+const lpTxt = t => sText([t]);
+const lpLs = (k) => { const [b, l] = k.split('-'); return 'H' + b + ' B' + l; };
+function lpLessons() {
+  const now = lesIdx(lesNow()), sc = S.set.ls.scope;
+  return LKEYS.filter(k => lesIdx(k) <= now && (sc !== 'cur' || lesIdx(k) >= now - 1));
+}
+function lpBuild() {
+  const src = S.set.ls.src, items = [], abc = ['A', 'B', 'C'];
+  const L = (s, t, vi, x) => Object.assign({ s, t, zh: t ? lpTxt(t) : '', vi: vi || '' }, x || {});
+  const examItem = (k, title, lines, q, opts, ans) => {
+    const ord = [0, 1, 2].sort(() => Math.random() - .5), ai = ord.indexOf(ans);
+    const ls = [L('N', null, 'Nghe hội thoại rồi trả lời câu hỏi', { zh: '请听对话。', sys: 1 })].concat(lines.map(l => L(l[0], l[1], l[2])));
+    ls.push(L('N', q[0], q[1] || 'Câu hỏi', { pre: '问：' }));
+    ord.forEach((o, j) => ls.push(L('N', opts[o], '', { pre: abc[j] + '. ' })));
+    ls.push({ s: 'P', ms: 5000, vi: 'Nghĩ đáp án…' });
+    ls.push(L('N', null, 'Đáp án ' + abc[ai] + ': ' + lpTxt(opts[ans]), { zh: '答案是' + abc[ai] + '，' + lpTxt(opts[ans]) + '。', sys: 1 }));
+    items.push({ k, kind: 'exam', title: 'Đề nghe · ' + lpLs(k) + ' · ' + title, lines: ls });
+  };
+  if (S.set.ls.scope === 'star') {
+    const ws = starList(); for (let i = 0; i < ws.length; i += 8) items.push(lpWordItem(ws.slice(i, i + 8), 'Sổ tay ⭐ (' + (i / 8 + 1) + ')'));
+    return items;
+  }
+  lpLessons().forEach(k => {
+    if (src.includes('ld')) LD.filter(d => d[0] === k).forEach(d => items.push({ k, kind: 'ld', title: 'Hội thoại · ' + lpLs(k) + ' · ' + d[1], lines: d[2].map(l => L(l[0], l[1], l[2])) }));
+    if (src.includes('d')) CONTENT.d.filter(d => d[0] === k).forEach((d, j) => items.push({ k, kind: 'd', title: 'Hội thoại sách · ' + lpLs(k) + ' (' + (j + 1) + ')', lines: d[2].map(l => L(l[0], l[1], l[2])) }));
+    if (src.includes('r')) CONTENT.r.filter(r => r[0] === k).forEach(r => items.push({ k, kind: 'r', title: 'Bài đọc · ' + lpLs(k) + ' · ' + r[1], lines: r[2].map((t, i) => L('N', t, r[3][i])) }));
+    if (src.includes('exam')) {
+      LD.filter(d => d[0] === k && d[3]).forEach(d => examItem(k, d[1], d[2], [d[3][0], d[3][1]], [d[3][2], d[3][3], d[3][4]], 0));
+      CONTENT.d.filter(d => d[0] === k && d[3] && Array.isArray(d[3][0]) && [1, 2, 3].every(i => Array.isArray(d[3][i]))).forEach(d => examItem(k, 'sách', d[2], [d[3][0], ''], [d[3][1], d[3][2], d[3][3]], d[3][4]));
+    }
+    if (src.includes('w')) { const ws = W.filter(x => wLes(x[0]) === k); for (let i = 0; i < ws.length; i += 8) items.push(lpWordItem(ws.slice(i, i + 8), 'Từ · ' + lpLs(k) + ' (' + (i / 8 + 1) + ')', k)); }
+  });
+  if (S.set.ls.shuf) items.sort(() => Math.random() - .5);
+  return items;
+}
+function lpWordItem(ws, title, k) {
+  const lines = [];
+  ws.forEach(x => {
+    lines.push({ s: 'N', zh: x[5], w: x[0], vi: x[8] });
+    const e = (dictIndex()[x[0]] || []).find(e => e.k != null) || (dictIndex()[x[0]] || [])[0];
+    if (e) { const t = e.k != null ? EX.s[e.k][0] : e.t; lines.push({ s: 'F', t, zh: lpTxt(t), vi: e.k != null ? EX.s[e.k][1] : e.vi }); }
+  });
+  return { k, kind: 'w', title, lines };
+}
+// ---------- phát ----------
+function lpSpeak(text, lang, spk) {
+  return new Promise(res => {
+    let done = false; const fin = () => { if (!done) { done = true; clearTimeout(tm); res(); } };
+    const rate = lang === 'vi' ? 1 : S.set.ls.rate;
+    const tm = setTimeout(fin, (String(text).length * (lang === 'vi' ? 0.11 : 0.34) / rate + 3) * 1000);
+    try {
+      sessPlay();
+      const u = new SpeechSynthesisUtterance(text); u.lang = lang === 'vi' ? 'vi-VN' : 'zh-CN'; u.rate = rate; u.volume = 1;
+      if (lang === 'vi') { const v = lpViVoice(); if (v) u.voice = v; }
+      else { const V = dlgVoices(); if (spk === 'M') { if (V.m) u.voice = V.m; u.pitch = V.same ? 0.65 : 1; } else { const v = V.f || zhVoice; if (v) u.voice = v; u.pitch = spk === 'F' && V.same ? 1.15 : 1; } }
+      u.onend = fin; u.onerror = fin; speechSynthesis.speak(u);
+    } catch (e) { fin(); }
+  });
+}
+async function lpLoop() {
+  const tok = ++LP.tok;
+  while (LP.playing && tok === LP.tok) {
+    if (LP.sleepAt && Date.now() >= LP.sleepAt) { LP.sleepAt = 0; S.set.ls.sleep = 0; lpPause(); toast('Hết giờ hẹn, đã dừng'); return; }
+    const it = LP.items[LP.i];
+    if (!it) { if (S.set.ls.loop === 'once') { LP.i = 0; LP.li = 0; lpPause(); return; } LP.i = 0; LP.li = 0; if (!LP.items.length) return lpPause(); continue; }
+    const ln = it.lines[LP.li];
+    if (!ln) {
+      LP.li = 0; LP.rep = 0;
+      if (S.set.ls.loop !== 'item') LP.i++;
+      if (LP.i >= LP.items.length && S.set.ls.loop === 'once') { LP.i = 0; lpPaint(); lpPause(); return; }
+      lpPaint(); await sleep(2200); continue;
+    }
+    lpPaint();
+    if (ln.s === 'P') await sleep(ln.ms);
+    else {
+      await lpSpeak((ln.pre || '') + ln.zh, 'zh', ln.s);
+      if (tok !== LP.tok) return;
+      if (S.set.ls.vi && ln.vi && !ln.sys && LP.rep + 1 >= S.set.ls.rep) { await sleep(300); await lpSpeak(ln.vi, 'vi'); }
+    }
+    if (tok !== LP.tok) return;
+    LP.rep++;
+    if (ln.s !== 'P' && !ln.sys && LP.rep < S.set.ls.rep) { await sleep(700); continue; }
+    LP.rep = 0; LP.li++;
+    await sleep(S.set.ls.gap * 1000);
+  }
+}
+async function lpWake(on) {
+  try {
+    if (on && 'wakeLock' in navigator) { if (!LP.wake) { LP.wake = await navigator.wakeLock.request('screen'); LP.wake.addEventListener('release', () => { LP.wake = null; }); } }
+    else if (!on && LP.wake) { await LP.wake.release(); LP.wake = null; }
+  } catch (e) {}
+}
+function lpPlay() { if (!LP.items.length) return toast('Chưa có bài nghe trong phạm vi này'); try { unlockAudio(); } catch (e) {} LP.playing = true; lpWake(true); lpPaint(); lpLoop(); }
+function lpPause() { LP.playing = false; LP.tok++; try { speechSynthesis.cancel(); } catch (e) {} lpWake(false); lpPaint(); }
+function lpJump(i, li) { const p = LP.playing; LP.tok++; try { speechSynthesis.cancel(); } catch (e) {} LP.i = Math.max(0, Math.min(LP.items.length - 1, i)); LP.li = li || 0; LP.rep = 0; lpPaint(true); if (p) { LP.playing = true; setTimeout(lpLoop, 150); } }
+document.addEventListener('visibilitychange', () => {
+  if (window.__NAT) return; // app iOS: đọc nền bằng native, không dừng khi khoá màn hình
+  if (document.hidden) { if (LP.playing) { LP.was = true; lpPause(); } }
+  else if (LP.was) { LP.was = false; setTimeout(lpPlay, 400); }
+});
+// ---------- giao diện ----------
+(() => { const st = document.createElement('style'); st.textContent = `
+#lp{position:fixed;inset:0;z-index:60;background:var(--bg);display:none;flex-direction:column;padding-top:var(--sat)}
+#lp.on{display:flex}
+#lp .lph{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+#lp .lph b{flex:1;font-size:17px}
+#lp .lpb{width:40px;height:40px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px}
+#lp .lpbody{flex:1;overflow-y:auto;padding:12px 14px 20px;-webkit-overflow-scrolling:touch}
+#lp .lpt{font-weight:700;margin:4px 2px 10px}
+#lp .lpl{display:flex;gap:10px;padding:10px 12px;border-radius:14px;margin-bottom:6px;background:var(--card);border:1px solid transparent;cursor:pointer}
+#lp .lpl.cur{border-color:var(--acc);background:var(--acc2)}
+#lp .lpl .who{flex:0 0 auto;font-size:13px;width:24px;height:24px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--line);color:var(--ink)}
+#lp .lpl .who.m{background:#2c69bd;color:#fff}#lp .lpl .who.f{background:#c5281c;color:#fff}
+#lp .lpl .hz{font-size:21px;line-height:1.35}
+#lp .lpl .py{font-size:14px}
+#lp .lpl .vi{font-size:14px;color:var(--mute)}
+#lp .lpctl{border-top:1px solid var(--line);padding:10px 14px calc(10px + var(--sab));background:var(--card)}
+#lp .lprow{display:flex;align-items:center;justify-content:center;gap:14px}
+#lp .lpbig{width:64px;height:64px;border-radius:32px;border:0;background:var(--acc);color:#fff;font-size:26px}
+#lp .chips{flex-wrap:wrap}
+#lpmini{position:fixed;left:10px;right:10px;bottom:calc(var(--tabh) + var(--sab) + 8px);z-index:55;display:none;align-items:center;gap:10px;padding:8px 10px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);border:1px solid var(--line)}
+#lpmini.on{display:flex}
+#lpmini .t{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.insess #lpmini{display:none}
+`; document.head.appendChild(st);
+  const d = document.createElement('div'); d.id = 'lp'; document.body.appendChild(d);
+  const m = document.createElement('div'); m.id = 'lpmini'; document.body.appendChild(m);
+})();
+function lpOpen() {
+  if (!LP.items.length) { LP.items = lpBuild(); LP.i = 0; LP.li = 0; }
+  LP.open = true; LP.mini = false; $('#lp').classList.add('on'); lpPaint(true);
+}
+function lpClose(stop) { LP.open = false; $('#lp').classList.remove('on'); if (stop) { lpPause(); LP.mini = false; } else LP.mini = true; lpPaint(); }
+function lpRebuild() { const p = LP.playing; if (p) lpPause(); LP.items = lpBuild(); LP.i = 0; LP.li = 0; saveLocal(); lpPaint(true); if (p) lpPlay(); }
+const lpChip = (grp, val, lbl, on) => '<button class="chip' + (on ? ' on' : '') + '" data-g="' + grp + '" data-v="' + val + '">' + lbl + '</button>';
+function lpPaint(scroll) {
+  const o = S.set.ls, it = LP.items[LP.i];
+  const mini = $('#lpmini');
+  if (mini) {
+    mini.classList.toggle('on', !LP.open && LP.mini && !!it);
+    if (!LP.open && LP.mini && it) {
+      const ln = it.lines[LP.li] || {};
+      mini.innerHTML = '<span style="font-size:20px">🎧</span><div class="t"><b>' + esc(it.title) + '</b><br><span class="hz">' + esc(ln.zh || '') + '</span></div><button class="lpb" id="lmP">' + (LP.playing ? '⏸' : '▶') + '</button><button class="lpb" id="lmN">⏭</button><button class="lpb" id="lmO">▴</button>';
+      $('#lmP').onclick = () => LP.playing ? lpPause() : lpPlay(); $('#lmN').onclick = () => lpJump(LP.i + 1); $('#lmO').onclick = lpOpen;
+    }
+  }
+  if (!LP.open) return;
+  const el = $('#lp');
+  if (!LP.set && el.dataset.built === '1' && it && el.dataset.item === String(LP.i)) { // chỉ đổi dòng đang đọc
+    el.querySelectorAll('.lpl').forEach(z => z.classList.toggle('cur', +z.dataset.li === LP.li));
+    const c = el.querySelector('.lpl.cur'); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const pb = $('#lpPlay'); if (pb) pb.textContent = LP.playing ? '⏸' : '▶';
+    const pi = $('#lpPos'); if (pi) pi.textContent = (LP.i + 1) + '/' + LP.items.length;
+    return;
+  }
+  const sub = o.sub, viOK = !!lpViVoice();
+  let h = '<div class="lph"><button class="lpb" id="lpX" aria-label="Thu nhỏ">▾</button><b>🎧 Nghe thụ động</b><button class="lpb" id="lpSet" aria-label="Cài đặt">⚙</button><button class="lpb" id="lpQ" aria-label="Tắt">✕</button></div><div class="lpbody">';
+  if (LP.set) {
+    h += '<div class="card"><b>Nghe gì</b><div class="chips" style="margin-top:8px">' + Object.keys(LPS).map(k => lpChip('src', k, LPS[k], o.src.includes(k))).join('') + '</div>' +
+      '<b style="display:block;margin-top:12px">Phạm vi</b><div class="chips" style="margin-top:8px">' + lpChip('scope', 'cur', '2 bài gần nhất', o.scope === 'cur') + lpChip('scope', 'all', 'Mọi bài đã học', o.scope === 'all') + lpChip('scope', 'star', 'Sổ tay ⭐', o.scope === 'star') + '</div>' +
+      '<div class="small mute" style="margin-top:6px">Đang học tới ' + esc(lesTitle(lesNow())) + (CLS ? ' (theo lớp)' : '') + '. Chỉ có bài và từ đã mở.</div>' +
+      '<b style="display:block;margin-top:12px">Tốc độ</b><div class="chips" style="margin-top:8px">' + [0.7, 0.8, 0.9, 1].map(r => lpChip('rate', r, r === 1 ? 'Như đề thi' : '×' + r, o.rate === r)).join('') + '</div>' +
+      '<b style="display:block;margin-top:12px">Mỗi câu đọc</b><div class="chips" style="margin-top:8px">' + [1, 2, 3].map(r => lpChip('rep', r, r + ' lần', o.rep === r)).join('') + '</div>' +
+      '<b style="display:block;margin-top:12px">Nghỉ giữa các câu</b><div class="chips" style="margin-top:8px">' + [0.5, 1, 2, 4].map(r => lpChip('gap', r, r + ' giây', o.gap === r)).join('') + '</div>' +
+      '<b style="display:block;margin-top:12px">Phát hết thì</b><div class="chips" style="margin-top:8px">' + lpChip('loop', 'list', 'Lặp cả danh sách', o.loop === 'list') + lpChip('loop', 'item', 'Lặp 1 bài', o.loop === 'item') + lpChip('loop', 'once', 'Dừng', o.loop === 'once') + '</div>' +
+      '<b style="display:block;margin-top:12px">Hẹn giờ tắt</b><div class="chips" style="margin-top:8px">' + [0, 15, 30, 60].map(r => lpChip('sleep', r, r ? r + ' phút' : 'Không', (o.sleep || 0) === r)).join('') + '</div>' +
+      '<label class="sw" style="margin-top:12px"><span><b>Đọc nghĩa tiếng Việt sau mỗi câu</b><br><span class="small mute">' + (viOK ? 'Dùng giọng tiếng Việt của máy' : 'Máy chưa có giọng tiếng Việt: iPhone vào Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Việt để tải') + '</span></span><input type="checkbox" id="lpVi"' + (o.vi ? ' checked' : '') + '></label>' +
+      '<label class="sw"><span><b>Trộn thứ tự bài</b></span><input type="checkbox" id="lpSh"' + (o.shuf ? ' checked' : '') + '></label>' +
+      '<button class="btn p wide" id="lpDone" style="margin-top:12px">Xong</button></div>';
+  } else if (!it) {
+    h += '<div class="card">Chưa có bài nghe trong phạm vi này. Bấm ⚙ để chọn nguồn hoặc phạm vi khác.</div>';
+  } else {
+    h += '<div class="small mute">' + esc(LPS[it.kind] || '') + ' · bài <span id="lpPos">' + (LP.i + 1) + '/' + LP.items.length + '</span></div><div class="lpt">' + esc(it.title) + '</div>' +
+      it.lines.map((l, j) => {
+        if (l.s === 'P') return '<div class="lpl" data-li="' + j + '"><span class="who">…</span><div class="vi">' + esc(l.vi) + '</div></div>';
+        const who = l.s === 'M' ? '<span class="who m">男</span>' : l.s === 'F' ? '<span class="who f">女</span>' : '<span class="who">·</span>';
+        const hz = (l.pre ? esc(l.pre) : '') + (l.t ? sHan([l.t]) : esc(l.zh));
+        const py = l.t ? sPy([l.t]) : (l.w ? wpy(BYO[l.w]) : '');
+        return '<div class="lpl" data-li="' + j + '">' + who + '<div>' + (sub.hz ? '<div class="hz">' + hz + '</div>' : '') + (sub.py && py ? '<div class="py">' + py + '</div>' : '') + (sub.vi && l.vi ? '<div class="vi">' + esc(l.vi) + '</div>' : '') + (!sub.hz && !sub.py && !sub.vi ? '<div class="vi">· · ·</div>' : '') + '</div></div>';
+      }).join('') +
+      '<details style="margin-top:14px"><summary class="small mute">Danh sách ' + LP.items.length + ' bài</summary>' + LP.items.map((z, j) => '<button class="wrow" data-it="' + j + '" style="width:100%"><span class="mid"><span class="mn">' + (j === LP.i ? '▶ ' : '') + esc(z.title) + '</span></span></button>').join('') + '</details>';
+  }
+  h += '</div><div class="lpctl"><div class="chips" style="justify-content:center;margin-bottom:8px">' + lpChip('sub', 'hz', '汉字', sub.hz) + lpChip('sub', 'py', 'pīnyīn', sub.py) + lpChip('sub', 'vi', 'Tiếng Việt', sub.vi) + '</div>' +
+    '<div class="lprow"><button class="lpb" id="lpPI" aria-label="Bài trước">⏮</button><button class="lpb" id="lpPL" aria-label="Câu trước">↺</button><button class="lpbig" id="lpPlay">' + (LP.playing ? '⏸' : '▶') + '</button><button class="lpb" id="lpNL" aria-label="Câu sau">↻</button><button class="lpb" id="lpNI" aria-label="Bài sau">⏭</button></div>' +
+    '<div class="small mute" style="text-align:center;margin-top:6px">×' + o.rate + ' · mỗi câu ' + o.rep + ' lần · ' + (o.loop === 'list' ? 'lặp danh sách' : o.loop === 'item' ? 'lặp 1 bài' : 'hết thì dừng') + (LP.sleepAt ? ' · tắt lúc ' + new Date(LP.sleepAt).toTimeString().slice(0, 5) : '') + '</div></div>';
+  el.innerHTML = h; el.dataset.built = LP.set ? '0' : '1'; el.dataset.item = String(LP.i);
+  $('#lpX').onclick = () => lpClose(false); $('#lpQ').onclick = () => lpClose(true);
+  $('#lpSet').onclick = () => { LP.set = !LP.set; lpPaint(true); };
+  $('#lpPlay').onclick = () => LP.playing ? lpPause() : lpPlay();
+  $('#lpPI').onclick = () => lpJump(LP.i - 1); $('#lpNI').onclick = () => lpJump(LP.i + 1);
+  $('#lpPL').onclick = () => lpJump(LP.i, Math.max(0, LP.li - (LP.rep ? 0 : 1)));
+  $('#lpNL').onclick = () => { const it2 = LP.items[LP.i]; if (it2 && LP.li + 1 < it2.lines.length) lpJump(LP.i, LP.li + 1); else lpJump(LP.i + 1); };
+  el.querySelectorAll('.lpl').forEach(z => z.onclick = () => lpJump(LP.i, +z.dataset.li));
+  el.querySelectorAll('[data-it]').forEach(z => z.onclick = () => lpJump(+z.dataset.it));
+  el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+    const g = b.dataset.g, v = b.dataset.v;
+    if (g === 'sub') { o.sub[v] = o.sub[v] ? 0 : 1; saveLocal(); el.dataset.built = '0'; return lpPaint(); }
+    if (g === 'src') { o.src = o.src.includes(v) ? o.src.filter(z => z !== v) : o.src.concat(v); if (!o.src.length) o.src = [v]; LP.chg = 1; }
+    else if (g === 'scope') { o.scope = v; LP.chg = 1; }
+    else if (g === 'sleep') { o.sleep = +v; LP.sleepAt = +v ? Date.now() + v * 60000 : 0; }
+    else if (g === 'loop') o.loop = v;
+    else o[g] = +v;
+    saveLocal(); lpPaint();
+  });
+  const vi = $('#lpVi'); if (vi) vi.onchange = () => { o.vi = vi.checked; saveLocal(); };
+  const sh = $('#lpSh'); if (sh) sh.onchange = () => { o.shuf = sh.checked; LP.chg = 1; saveLocal(); };
+  const dn = $('#lpDone'); if (dn) dn.onclick = () => { LP.set = false; if (LP.chg) { LP.chg = 0; lpRebuild(); } else lpPaint(true); };
+  if (scroll || true) { const c = el.querySelector('.lpl.cur') || null; el.querySelectorAll('.lpl').forEach(z => z.classList.toggle('cur', +z.dataset.li === LP.li)); const c2 = el.querySelector('.lpl.cur'); if (c2) c2.scrollIntoView({ block: 'center' }); }
+}
+// ---------- lối vào: Hôm nay + Học → Audio ----------
+const lpCardHTML = () => '<div class="card" id="lpCard"><div class="row" style="align-items:center;gap:12px"><span style="font-size:34px">🎧</span><div style="flex:1"><b>Nghe thụ động</b><div class="small mute">Hội thoại, bài đọc, đề nghe và từ của bài đã học, phát liên tục như nghe nhạc, có phụ đề Hán · pinyin · Việt.</div></div></div><div class="row" style="margin-top:10px"><button class="btn p" id="lpGo">' + (LP.playing ? 'Đang phát · mở' : 'Nghe ngay') + '</button><button class="btn" id="lpCfg">Chọn nội dung</button></div></div>';
+function lpBindCard() { const g = $('#lpGo'); if (g) g.onclick = () => { lpOpen(); if (!LP.playing) lpPlay(); }; const c = $('#lpCfg'); if (c) c.onclick = () => { LP.set = true; lpOpen(); }; }
+const _vToday1 = vToday;
+vToday = function () { _vToday1(); if (inSession() || view !== 'today') return; const c = $('#clsCard'); if (c) c.insertAdjacentHTML('afterend', lpCardHTML()); else { const f = $('#app').querySelector('.card'); if (f) f.insertAdjacentHTML('afterend', lpCardHTML()); else $('#app').insertAdjacentHTML('beforeend', lpCardHTML()); } lpBindCard(); };
+const _vAudio0 = vAudio;
+vAudio = function (head) { _vAudio0(head); const s = $('#sseg'); if (s) { s.insertAdjacentHTML('afterend', lpCardHTML()); lpBindCard(); } };
+try { if (!inSession()) render(); } catch (e) {}
+
+// =====================================================================
+// 2026.12.01d: APP iOS (Capacitor) — chỉ chạy khi mở trong app gốc; trên web khối này không làm gì.
+// Đọc bằng AVSpeechSynthesizer (plugin HskAudio): đọc tiếp khi khoá màn hình, điều khiển trên màn hình khoá.
+// Nhắc học bằng thông báo thật (LocalNotifications) thay cho file .ics.
+// =====================================================================
+const NAT = !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform() && typeof Capacitor.registerPlugin === 'function');
+window.__NAT = NAT;
+if (NAT) (() => {
+  const HA = Capacitor.registerPlugin('HskAudio'), LN = Capacitor.registerPlugin('LocalNotifications');
+  let VO = [], VF = null, VM = null, VI = null, owner = '';
+  const pickVoices = () => {
+    const zh = VO.filter(v => /^zh[-_]CN/i.test(v.lang)), best = a => a.sort((x, y) => (y.quality || 0) - (x.quality || 0))[0] || null;
+    VF = best(zh.filter(v => v.gender === 'female')) || best(zh.filter(v => v.gender !== 'male')) || best(zh);
+    VM = best(zh.filter(v => v.gender === 'male' || /li-?mu|yu-?shu|male/i.test(v.name)));
+    VI = best(VO.filter(v => /^vi/i.test(v.lang)));
+  };
+  HA.voices().then(r => { VO = (r && r.voices) || []; pickVoices(); }).catch(() => {});
+  window.__natVoices = () => ({ VF, VM, VI, n: VO.length });
+  // ---- đọc 1 câu (thẻ từ, câu ví dụ, luyện đề) ----
+  say = function (t) { owner = 'say'; try { HA.say({ text: String(t), lang: 'zh-CN', rate: rateNow(), pitch: 1, voice: VF ? VF.id : '' }).catch(() => {}); } catch (e) {} };
+  lpViVoice = () => VI;
+  // ---- hội thoại trong luyện đề: đọc nam/nữ nối tiếp ----
+  sayDlg = function (lines, qtext) {
+    owner = 'dlg';
+    const segs = lines.map((l, i) => ({ text: l[1].map(x => sTok(x).h).join(''), lang: 'zh-CN', rate: rateNow(), pitch: l[0] === 'M' && !VM ? 0.75 : 1, voice: l[0] === 'M' ? (VM || VF || {}).id || '' : (VF || {}).id || '', post: 0.4, item: 0, line: i }));
+    if (qtext) segs.push({ text: '问：' + qtext, lang: 'zh-CN', rate: rateNow(), pitch: 1, voice: (VF || {}).id || '', post: 0, item: 0, line: segs.length });
+    HA.play({ segs, titles: ['Hội thoại'], start: 0, loop: 'once' }).catch(() => {});
+  };
+  // ---- Nghe thụ động: gửi cả danh sách xuống native, native tự đọc nối tiếp kể cả khi khoá màn hình ----
+  function natSegs() {
+    const o = S.set.ls, segs = [];
+    LP.items.forEach((it, ii) => {
+      it.lines.forEach((ln, li) => {
+        if (ln.s === 'P') { if (segs.length) segs[segs.length - 1].post += ln.ms / 1000; return; }
+        const v = ln.s === 'M' ? (VM || VF) : VF, reps = ln.sys ? 1 : o.rep;
+        for (let r = 0; r < reps; r++) segs.push({ text: (ln.pre || '') + ln.zh, lang: 'zh-CN', rate: o.rate, pitch: ln.s === 'M' && !VM ? 0.75 : 1, voice: v ? v.id : '', post: r < reps - 1 ? 0.7 : o.gap, item: ii, line: li });
+        if (o.vi && ln.vi && !ln.sys && VI) { segs[segs.length - 1].post = 0.3; segs.push({ text: ln.vi, lang: 'vi-VN', rate: 1, pitch: 1, voice: VI.id, post: o.gap, item: ii, line: li }); }
+      });
+      if (segs.length) segs[segs.length - 1].post += 2;
+    });
+    return segs;
+  }
+  lpPlay = function () {
+    if (!LP.items.length) return toast('Chưa có bài nghe trong phạm vi này');
+    const segs = natSegs(); let st = segs.findIndex(s => s.item === LP.i && s.line >= LP.li); if (st < 0) st = Math.max(0, segs.findIndex(s => s.item >= LP.i));
+    owner = 'lp'; LP.playing = true; lpPaint();
+    HA.play({ segs, titles: LP.items.map(i => i.title), start: st, loop: S.set.ls.loop }).catch(e => { LP.playing = false; lpPaint(); toast('Không phát được: ' + (e && e.message || e)); });
+    HA.setSleep({ minutes: LP.sleepAt ? Math.max(0.1, (LP.sleepAt - Date.now()) / 60000) : 0 }).catch(() => {});
+  };
+  lpPause = function () { LP.playing = false; if (owner === 'lp') HA.pause().catch(() => {}); lpPaint(); };
+  lpJump = function (i, li) { LP.i = Math.max(0, Math.min(LP.items.length - 1, i)); LP.li = li || 0; LP.rep = 0; lpPaint(true); if (LP.playing) lpPlay(); };
+  lpWake = async () => {};
+  HA.addListener('progress', d => { if (owner !== 'lp') return; if (d.item !== LP.i || d.line !== LP.li) { LP.i = d.item; LP.li = d.line; lpPaint(); } });
+  HA.addListener('state', d => { if (owner !== 'lp') return; LP.playing = !!d.playing; if (d.reason === 'sleep') { LP.sleepAt = 0; S.set.ls.sleep = 0; toast('Hết giờ hẹn, đã dừng'); } lpPaint(); });
+  setInterval(() => { if (LP.playing && owner === 'lp') HA.setSleep({ minutes: LP.sleepAt ? Math.max(0.1, (LP.sleepAt - Date.now()) / 60000) : 0 }).catch(() => {}); }, 20000);
+  // ---- nhắc học bằng thông báo của app ----
+  S.set.nt = S.set.nt || [];
+  async function ntApply() {
+    try {
+      const p = await LN.requestPermissions(); if (p && p.display && p.display !== 'granted') return toast('Chưa cho phép thông báo: Cài đặt iPhone → HSK 3 → Thông báo');
+      const pend = await LN.getPending(); if (pend && pend.notifications && pend.notifications.length) await LN.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
+      if (S.set.nt.length) await LN.schedule({ notifications: S.set.nt.map((t, i) => { const [h, m] = t.split(':').map(Number); return { id: 101 + i, title: 'HSK 3', body: 'Đến giờ học tiếng Trung 🐼 Mở app, bấm "Bắt đầu học hôm nay".', schedule: { on: { hour: h, minute: m }, allowWhileIdle: true } }; }) });
+      toast(S.set.nt.length ? 'Đã đặt nhắc lúc ' + S.set.nt.join(', ') : 'Đã tắt nhắc học');
+    } catch (e) { toast('Không đặt được nhắc: ' + (e && e.message || e)); }
+  }
+  const ntCard = () => '<div class="card" id="ntCard"><h2>Nhắc học (app iOS)</h2><div class="small mute">Thông báo hằng ngày của app, không cần file lịch. Chọn giờ rồi bấm Lưu.</div><div class="chips" style="margin:10px 0">' + ['06:30', '12:30', '20:30', '21:30'].map(t => '<button class="chip' + (S.set.nt.includes(t) ? ' on' : '') + '" data-nt="' + t + '">' + t + '</button>').join('') + '</div><div class="row" style="align-items:center;gap:8px"><input type="time" id="ntT" style="font-size:16px;padding:6px"><button class="btn" id="ntAdd">Thêm giờ</button><button class="btn p" id="ntSv">Lưu</button></div><div class="small mute" style="margin-top:6px">Đang đặt: ' + (S.set.nt.join(', ') || 'không') + '</div></div>';
+  const _vMeN = vMe;
+  vMe = function () {
+    _vMeN(); if (meTab !== 'set' || inSession()) return;
+    $('#app').insertAdjacentHTML('beforeend', ntCard() + '<div class="card"><h2>App iOS</h2><div class="small mute">Giọng đọc: ' + esc((VF && VF.name) || 'mặc định') + (VM ? ' · nam: ' + esc(VM.name) : ' · chưa có giọng nam (tải Li-mu trong Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói)') + (VI ? ' · tiếng Việt: ' + esc(VI.name) : '') + '. Dữ liệu của app iOS tách riêng với bản web: bật Đồng bộ (dán token gist) để kéo tiến độ về.</div></div>');
+    document.querySelectorAll('#ntCard [data-nt]').forEach(b => b.onclick = () => { const t = b.dataset.nt; S.set.nt = S.set.nt.includes(t) ? S.set.nt.filter(z => z !== t) : S.set.nt.concat(t).sort(); saveLocal(); render(); });
+    $('#ntAdd').onclick = () => { const v = $('#ntT').value; if (!v) return; if (!S.set.nt.includes(v)) S.set.nt = S.set.nt.concat(v).sort(); saveLocal(); render(); };
+    $('#ntSv').onclick = ntApply;
+  };
+  try { if (!inSession()) render(); } catch (e) {}
+})();
+
+// =====================================================================
+// 2026.12.01e: GIAO DIỆN DỄ DÙNG MỘT TAY (web + app iOS)
+// - Nút "Bắt đầu học hôm nay" nổi ở đáy màn Hôm nay khi cuộn qua
+// - Vuốt từ mép trái để quay lại (đóng thẻ từ, thu nhỏ trình nghe, về màn trước)
+// - Kéo xuống ở đầu trang để đồng bộ
+// - Vùng bấm to hơn (≥ 44 px theo chuẩn iOS)
+// - App iOS: rung thật (Haptics) khi bấm, khi trả lời đúng/sai
+// =====================================================================
+(() => { const st = document.createElement('style'); st.textContent = `
+.btn{min-height:46px}
+.chip{min-height:36px;padding:8px 14px}
+.wrow{padding:13px 0}
+button,a,.lpl,.wtile{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#tab button{font-size:11px}
+#fab{position:fixed;left:0;right:0;z-index:28;bottom:calc(var(--tabh) + var(--sab) + 10px);display:none;justify-content:center;padding:0 14px;pointer-events:none}
+#fab.on{display:flex;animation:fabIn .22s ease-out}
+#fab button{pointer-events:auto;width:100%;max-width:520px;box-shadow:0 10px 26px -8px rgba(160,30,20,.55);font-size:16px;min-height:52px;border-radius:16px}
+@keyframes fabIn{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+body.insess #fab{display:none}
+#ptr{position:fixed;left:50%;top:calc(var(--sat) + 6px);z-index:70;transform:translate(-50%,-70px);transition:transform .18s;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:99px;padding:8px 14px;font-size:13px;font-weight:600;color:var(--ink);pointer-events:none}
+#ptr.go{color:var(--acc)}
+#edge{position:fixed;left:0;top:0;bottom:0;width:6px;z-index:70;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 45%,transparent),transparent);opacity:0;transition:opacity .15s;pointer-events:none}
+`; document.head.appendChild(st);
+  ['fab', 'ptr', 'edge'].forEach(id => { const d = document.createElement('div'); d.id = id; document.body.appendChild(d); });
+})();
+// ---------- nút học nổi ----------
+let fabObs = null;
+function fabUpdate() {
+  const fab = $('#fab'); if (!fab) return;
+  if (fabObs) { fabObs.disconnect(); fabObs = null; }
+  const src = view === 'today' && !inSession() ? ($('#fstart') || $('#fresume')) : null;
+  if (!src) { fab.classList.remove('on'); fab.innerHTML = ''; return; }
+  const label = src.id === 'fstart' ? '▶ Bắt đầu học · ' + (src.textContent.match(/\d+\s*phút/) || ['hôm nay'])[0] : '▶ ' + src.textContent;
+  fab.innerHTML = '<button class="btn p">' + esc(label) + '</button>';
+  if (!$('#fabsp')) $('#app').insertAdjacentHTML('beforeend', '<div id="fabsp" style="height:72px"></div>'); // chừa chỗ để nút nổi không che nội dung cuối trang
+  fab.firstChild.onclick = () => { haptic(); src.click(); };
+  if ('IntersectionObserver' in window) {
+    fabObs = new IntersectionObserver(es => { const vis = es[0].isIntersecting; const mini = $('#lpmini'); fab.classList.toggle('on', !vis && !(mini && mini.classList.contains('on'))); }, { threshold: 0.2 });
+    fabObs.observe(src);
+  }
+}
+const _renderE = render;
+render = function () { _renderE(); try { fabUpdate(); } catch (e) {} };
+// ---------- lịch sử màn để vuốt quay lại ----------
+const NAVH = [];
+const _goE = go;
+go = function (v, fn) { if (v !== view && !inSession()) { NAVH.push([view, studyTab, meTab]); if (NAVH.length > 20) NAVH.shift(); } _goE(v, fn); };
+function navBack() {
+  const sh = $('#sheet'); if (sh && sh.classList.contains('on')) { closeSheet(); return true; }
+  if (LP.open) { if (LP.set) { LP.set = false; lpPaint(true); } else lpClose(false); return true; }
+  if (inSession()) return false; // đang học/luyện: không thoát bằng vuốt để khỏi mất bài
+  const p = NAVH.pop(); if (!p) return false;
+  studyTab = p[1]; meTab = p[2]; _goE(p[0]); return true;
+}
+// ---------- cử chỉ: vuốt mép trái, kéo xuống đồng bộ ----------
+(() => {
+  let sx = 0, sy = 0, mode = '', dy = 0, dx = 0;
+  const ptr = () => $('#ptr'), edge = () => $('#edge');
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { mode = ''; return; }
+    const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = dy = 0;
+    const overlay = ($('#sheet') && $('#sheet').classList.contains('on')) || LP.open;
+    if (sx < 24) mode = 'edge';
+    else if (window.scrollY <= 0 && !overlay && !inSession() && (view === 'today' || view === 'me')) mode = 'ptr';
+    else mode = '';
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!mode) return; const t = e.touches[0]; dx = t.clientX - sx; dy = t.clientY - sy;
+    if (mode === 'edge') { if (Math.abs(dy) > 60) { mode = ''; edge().style.opacity = 0; return; } edge().style.opacity = Math.min(1, dx / 90); }
+    else if (mode === 'ptr') {
+      if (dy < 0 || Math.abs(dx) > dy) { ptr().style.transform = 'translate(-50%,-70px)'; return; }
+      const p = ptr(), ok = dy > 90; p.textContent = ok ? '↻ Thả để đồng bộ' : '↓ Kéo để đồng bộ'; p.classList.toggle('go', ok);
+      p.style.transform = 'translate(-50%,' + Math.min(40, dy / 3 - 30) + 'px)';
+    }
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (mode === 'edge') { edge().style.opacity = 0; if (dx > 90 && Math.abs(dy) < 60) { if (navBack()) haptic(); } }
+    else if (mode === 'ptr') {
+      const p = ptr(); p.style.transform = 'translate(-50%,-70px)';
+      if (dy > 90 && Math.abs(dx) < dy) {
+        haptic();
+        if (!G || !G.id) toast('Chưa bật đồng bộ: Tôi → Cài đặt → Đồng bộ');
+        else { toast('Đang đồng bộ…'); Promise.resolve(syncNow()).then(() => { try { if (!inSession()) render(); } catch (e) {} }); }
+      }
+    }
+    mode = '';
+  }, { passive: true });
+})();
+// ---------- app iOS: rung thật ----------
+if (window.__NAT) (() => {
+  const HP = Capacitor.registerPlugin('Haptics');
+  haptic = function () { if (S.set.haptic === false) return; HP.impact({ style: 'LIGHT' }).catch(() => {}); };
+  hapticForce = function () { HP.impact({ style: 'MEDIUM' }).catch(() => {}); };
+  const _recE = record;
+  record = function (q, ok, your) { _recE(q, ok, your); if (S.set.haptic !== false) HP.notification({ type: ok ? 'SUCCESS' : 'ERROR' }).catch(() => {}); };
+})();
 try { if (!inSession()) render(); } catch (e) {}
 </script>
 </body>
