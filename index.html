@@ -3070,6 +3070,37 @@ flowPlan = function (mode) {
 // 2026.12.01b: BÁM LỚP (giao diện) · TRA TỪ kiểu từ điển · BẢNG ÔN NGẮT QUÃNG · SỔ TAY ⭐ · GAME NỐI CẶP
 // Học theo Hanzii nhưng chỉ dùng 1029 từ của 新HSK教程 1–3.
 // =====================================================================
+
+// ---------- bộ icon nét 2D dùng chung (kiểu Lucide/SF Symbols: nét 2px, bo tròn), thay cho emoji ----------
+const IC = {
+  play: ['f', '<path d="M7 4.6v14.8a1 1 0 0 0 1.5.86l12.3-7.4a1 1 0 0 0 0-1.72L8.5 3.74A1 1 0 0 0 7 4.6z"/>'],
+  pause: ['f', '<rect x="5.5" y="4" width="4.5" height="16" rx="1.4"/><rect x="14" y="4" width="4.5" height="16" rx="1.4"/>'],
+  prev: ['', '<path d="M19 19.5 9.5 12 19 4.5z"/><path d="M5.5 5v14"/>'],
+  next: ['', '<path d="m5 4.5 9.5 7.5L5 19.5z"/><path d="M18.5 5v14"/>'],
+  back: ['', '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/>'],
+  fwd: ['', '<path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1l2.6 2.6"/><path d="M20.5 3.5v5h-5"/>'],
+  down: ['', '<path d="m6 9 6 6 6-6"/>'],
+  up: ['', '<path d="m6 15 6-6 6 6"/>'],
+  x: ['', '<path d="M18 6 6 18M6 6l12 12"/>'],
+  tune: ['', '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>'],
+  phones: ['', '<path d="M3.5 14v-2a8.5 8.5 0 0 1 17 0v2"/><path d="M20.5 14v4a2 2 0 0 1-2 2h-1.2a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1h3.2zM3.5 14v4a2 2 0 0 0 2 2h1.2a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3.5z"/>'],
+  flame: ['', '<path d="M12 21.5c3.9 0 6.5-2.6 6.5-6.2 0-3.4-2.4-5.6-4.1-7.6-.8-1-1.4-2.3-1.6-4.2-2.6 1.6-4.3 4.3-4.1 7.2-1.1-.5-1.8-1.5-2-2.6-1.3 1.5-2.2 3.3-2.2 5.3 0 4 3.1 8.1 7.5 8.1z"/><path d="M12 21.5c-1.7 0-3-1.3-3-3.1 0-1.7 1.4-2.8 2.3-4 .6 1 1.4 1.4 2.1 1.6.4-.7.5-1.4.5-2.1 1 .9 1.6 2.4 1.6 3.9 0 2.2-1.4 3.7-3.5 3.7z"/>'],
+  star: ['', '<path d="m12 3 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.4l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/>'],
+  starf: ['f', '<path d="m12 3 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.4l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/>'],
+  slow: ['', '<path d="M3.6 18a8.5 8.5 0 1 1 16.8 0"/><path d="m12 14-3.5-4"/><circle cx="12" cy="14" r="1.2"/>'],
+  pen: ['', '<path d="M16.5 3.8a2.5 2.5 0 0 1 3.6 3.6L8 19.5 3.5 20.5l1-4.5z"/><path d="m14.5 5.8 3.6 3.6"/>'],
+  sync: ['', '<path d="M20.5 12a8.5 8.5 0 0 1-14.6 5.9M3.5 12A8.5 8.5 0 0 1 18.1 6.1"/><path d="M18.5 2.5v4h-4M5.5 21.5v-4h4"/>'],
+  arrowdown: ['', '<path d="M12 4v15M6 13l6 6 6-6"/>'],
+  list: ['', '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>']
+};
+const ic = (n, cls) => { const d = IC[n]; return d ? '<svg class="ic' + (d[0] ? ' f' : '') + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + d[1] + '</svg>' : ''; };
+(() => { const st = document.createElement('style'); st.textContent = `
+.ic{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;flex:none}
+.ic.f{fill:currentColor;stroke:none}
+.ic.star{color:#e7a515}
+.btn .ic{margin-right:6px}
+`; document.head.appendChild(st); })();
+
 S.nb = S.nb || {}; S.nb.st = S.nb.st || {};
 const CLS_SNAP = JSON.stringify(CLS || null);
 const lesTitle = k => { const [b, l] = k.split('-'); return 'HSK ' + b + ' · Bài ' + l + ': ' + LES[k][0]; };
@@ -3172,7 +3203,7 @@ const isStar = o => !!(S.nb.st[o] && S.nb.st[o][0]);
 function toggleStar(o) { S.nb.st[o] = [isStar(o) ? 0 : 1, Date.now()]; markDirty(); haptic(); return isStar(o); }
 const starList = () => W.filter(x => isStar(x[0]));
 function starReview() {
-  const ws = starList(); if (!ws.length) return toast('Sổ tay trống: bấm ⭐ ở thẻ từ để thêm');
+  const ws = starList(); if (!ws.length) return toast('Sổ tay trống: bấm ngôi sao ở thẻ từ để thêm');
   const inn = ws.filter(x => S.c[x[0]]).map(x => x[0]), fresh = ws.filter(x => !S.c[x[0]]);
   if (!inn.length) { view = 'study'; return startNew(fresh); }
   sess = { type: 'review', q: shuffle(inn).slice(0, 60), i: 0, ok: 0, fail: {}, total: Math.min(60, inn.length), show: false };
@@ -3204,7 +3235,7 @@ function dictSearch(q) {
   });
   return out.sort((a, b) => a[0] - b[0] || a[1][0] - b[1][0]).slice(0, 80).map(z => z[1]);
 }
-const wRow = (x, extra) => '<button class="wrow" data-o="' + x[0] + '"><span class="hz">' + esc(x[5]) + '</span><span class="mid"><span class="py">' + wpy(x) + '</span> <span class="small mute">' + esc(x[7]) + '</span><span class="mn">' + esc(x[8]) + (extra ? ' · ' + extra : '') + '</span></span><span class="small mute">' + (isStar(x[0]) ? '⭐' : '') + '</span><span class="st' + (S.c[x[0]] ? (isKnown(x[0]) ? ' k' : ' l') : '') + '"></span></button>';
+const wRow = (x, extra) => '<button class="wrow" data-o="' + x[0] + '"><span class="hz">' + esc(x[5]) + '</span><span class="mid"><span class="py">' + wpy(x) + '</span> <span class="small mute">' + esc(x[7]) + '</span><span class="mn">' + esc(x[8]) + (extra ? ' · ' + extra : '') + '</span></span><span class="small mute">' + (isStar(x[0]) ? ic('starf', 'star') : '') + '</span><span class="st' + (S.c[x[0]] ? (isKnown(x[0]) ? ' k' : ' l') : '') + '"></span></button>';
 let dq = '', dBook = null, dLes = null, dChar = '';
 vList = function (head) {
   head = head || segHTML('sseg', studyTab, [['rev', 'Ôn tập'], ['les', 'Bài học'], ['list', 'Từ'], ['aud', 'Audio']]);
@@ -3216,7 +3247,7 @@ vList = function (head) {
   if (q) { rows = dictSearch(q); title = rows.length ? rows.length + ' kết quả' + (rows.length >= 80 ? ' (80 đầu)' : '') : 'Không thấy trong 1029 từ của sách. Thử gõ không dấu hoặc gõ 1 chữ Hán.'; }
   else {
     const sl = starList(), recent = (S.set.dh || []).map(o => BYO[o]).filter(Boolean);
-    h += '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><b>⭐ Sổ tay · ' + sl.length + ' từ</b><span class="row"><button class="btn" id="stRev"' + (sl.length ? '' : ' disabled') + '>Ôn</button><button class="btn" id="stGame"' + (sl.length >= 4 ? '' : ' disabled') + '>Nối cặp</button></span></div>' +
+    h += '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><b>' + ic('starf', 'star') + ' Sổ tay · ' + sl.length + ' từ</b><span class="row"><button class="btn" id="stRev"' + (sl.length ? '' : ' disabled') + '>Ôn</button><button class="btn" id="stGame"' + (sl.length >= 4 ? '' : ' disabled') + '>Nối cặp</button></span></div>' +
       (sl.length ? '<div class="wtiles" style="margin-top:10px">' + sl.slice(0, 40).map(x => '<button class="wtile in" data-o="' + x[0] + '"><span class="hz">' + esc(x[5]) + '</span><small class="py">' + wpy(x) + '</small></button>').join('') + '</div>' : '<div class="small mute" style="margin-top:6px">Gặp từ khó trên lớp hay khi ôn, mở thẻ từ rồi bấm ⭐ để đưa vào sổ.</div>') + '</div>';
     if (recent.length) h += '<div class="card"><b>Vừa tra</b><div class="wtiles" style="margin-top:10px">' + recent.slice(0, 12).map(x => '<button class="wtile in" data-o="' + x[0] + '"><span class="hz">' + esc(x[5]) + '</span><small class="py">' + wpy(x) + '</small></button>').join('') + '</div></div>';
     h += '<div class="card"><div class="chips">' + [1, 2, 3].map(b => '<button class="chip' + (b === dBook ? ' on' : '') + '" data-b="' + b + '">HSK ' + b + '</button>').join('') + '</div><div class="lchips">' + Array.from({ length: nl[dBook] }, (_, i) => i + 1).map(l => '<button class="chip' + (l === dLes ? ' on' : '') + '" data-l="' + l + '">Bài ' + l + '</button>').join('') + '</div>';
@@ -3224,7 +3255,7 @@ vList = function (head) {
     h += '<div class="small"><b class="hz">' + esc(L0[0]) + '</b> <span class="mute">' + esc(L0[1]) + ' · tr.' + L0[2] + ' · ' + rows.length + ' từ' + (CLS ? (CLS_PLAN[k] <= N ? ' · lớp đã học' : ' · lớp dự kiến ' + fmt(dateOfN(CLS_PLAN[k]))) : '') + '</span></div></div>';
   }
   h += (title ? '<div class="small mute" style="margin:0 4px 8px">' + esc(title) + '</div>' : '') + '<div class="card wl" id="wl">' + rows.map(x => wRow(x, q ? esc(lessonLabel(x[2], x[3])) : '')).join('') + '</div>' +
-    '<p class="small mute" style="text-align:center">Chấm vàng: đang học · chấm xanh: đã thuộc · ⭐ trong sổ tay</p>';
+    '<p class="small mute" style="text-align:center">Chấm vàng: đang học · chấm xanh: đã thuộc · ngôi sao: trong sổ tay</p>';
   $('#app').innerHTML = h; bindTiles();
   const qi = $('#q'); qi.oninput = () => { dq = qi.value; const p = qi.selectionStart; vList(); bindSeg('sseg', k => { studyTab = k; vStudy(); }); const q2 = $('#q'); q2.focus(); try { q2.setSelectionRange(p, p); } catch (e) {} };
   document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { dBook = +b.dataset.b; dLes = 1; vStudy(); });
@@ -3256,14 +3287,14 @@ openWord = function (o) {
   let h = '<div class="grab"></div>' + wordTiles(x[5], 120, true) +
     '<div class="py" style="font-size:24px;margin-top:10px">' + wpy(x) + '</div>' + emo(x) + '<div style="font-size:19px">' + esc(x[8]) + '</div>' +
     '<div class="small mute" style="margin-top:6px">Hán Việt: <b>' + esc(x[7]) + '</b> · ' + esc(x[9]) + ' · ' + esc(lessonLabel(x[2], x[3])) + ' (tr.' + LES[x[2] + '-' + x[3]][2] + ') · ' + esc(capL) + srcTag(x) + '</div><div style="margin-top:6px">' + st + '</div>' +
-    '<div class="row" style="justify-content:center;margin-top:12px;gap:8px"><button class="spk" data-say="' + esc(x[5]) + '" aria-label="Nghe">' + SPK + '</button><button class="btn" id="owSlow">🐢 Đọc chậm</button><button class="btn" id="owStar">' + (isStar(o) ? '⭐ Trong sổ tay' : '☆ Thêm sổ tay') + '</button></div>';
+    '<div class="row" style="justify-content:center;margin-top:12px;gap:8px"><button class="spk" data-say="' + esc(x[5]) + '" aria-label="Nghe">' + SPK + '</button><button class="btn" id="owSlow">' + ic('slow') + 'Đọc chậm</button><button class="btn" id="owStar">' + (isStar(o) ? ic('starf', 'star') + 'Trong sổ tay' : ic('star') + 'Thêm sổ tay') + '</button></div>';
   // từng chữ
   h += '<h3 class="sech" style="margin-top:18px">Từng chữ</h3>' + [...new Set(chars)].filter(ch => SK[ch] || ch !== '儿').map(ch => {
     const i = chars.indexOf(ch), sy = x.sy.length === chars.length ? x.sy[i] : '', h1 = hv.length === chars.length ? hv[i] : '';
     const single = W.find(z => z[5] === ch), n = W.filter(z => z[5].includes(ch) && z[0] !== o).length;
     return '<div class="card" style="padding:12px;margin:8px 0"><div class="row" style="align-items:center;gap:12px"><span class="hz" style="font-size:40px;line-height:1">' + esc(ch) + '</span><div style="flex:1"><div class="py">' + (sy ? pyHTML(sy, [sy]) : '') + (h1 ? ' <span class="small mute">· ' + esc(h1) + '</span>' : '') + '</div><div class="small mute">' + (SK[ch] ? strokeCount(ch) + ' nét' : '') + (single ? ' · ' + esc(single[8]) : '') + (isW(ch) ? ' · ★ chữ phải viết tay' : '') + '</div></div>' + (n ? '<button class="btn" data-ch="' + esc(ch) + '">' + n + ' từ ghép</button>' : '') + '</div>' + (SK[ch] ? stepsSVG(ch, 26) : '') + '</div>';
   }).join('');
-  if (cs.length) h += '<div class="row" style="justify-content:center"><button class="btn p" id="shW">✍ Tập viết ' + cs.length + ' chữ</button></div>';
+  if (cs.length) h += '<div class="row" style="justify-content:center"><button class="btn p" id="shW">' + ic('pen') + 'Tập viết ' + cs.length + ' chữ</button></div>';
   // từ ghép liên quan
   const rel = [...new Set(chars)].map(ch => [ch, W.filter(z => z[0] !== o && z[5].includes(ch) && z[5] !== x[5])]).filter(z => z[1].length);
   if (rel.length) h += '<h3 class="sech" style="margin-top:18px">Từ ghép liên quan trong sách</h3>' + rel.map(([ch, ws]) => '<div class="small mute" style="margin:8px 4px 4px">Có chữ <span class="hz">' + esc(ch) + '</span> · ' + ws.length + ' từ</div><div class="card wl" style="margin:0">' + ws.slice(0, 15).map(z => wRow(z, esc(lessonLabel(z[2], z[3])))).join('') + '</div>').join('');
@@ -3279,7 +3310,7 @@ openWord = function (o) {
   S.set.dh = [o].concat((S.set.dh || []).filter(z => z !== o)).slice(0, 20); saveLocal();
   const b = $('#shW'); if (b) b.onclick = () => { closeSheet(); startWrite(cs, 'Tập viết ' + x[5]); };
   $('#owSlow').onclick = () => sayRate(x[5], 0.55);
-  $('#owStar').onclick = () => { const on = toggleStar(o); $('#owStar').textContent = on ? '⭐ Trong sổ tay' : '☆ Thêm sổ tay'; toast(on ? 'Đã thêm vào sổ tay' : 'Đã bỏ khỏi sổ tay'); if (view === 'study' && studyTab === 'list' && !sess) vStudy(); };
+  $('#owStar').onclick = () => { const on = toggleStar(o); $('#owStar').innerHTML = on ? ic('starf', 'star') + 'Trong sổ tay' : ic('star') + 'Thêm sổ tay'; toast(on ? 'Đã thêm vào sổ tay' : 'Đã bỏ khỏi sổ tay'); if (view === 'study' && studyTab === 'list' && !sess) vStudy(); };
   const mo = $('#owMore'); if (mo) mo.onclick = () => { $('#owRest').innerHTML = exs.slice(8, 40).map(e => exAny(e, o)).join(''); mo.remove(); };
   document.querySelectorAll('#sheet [data-o]').forEach(z => z.onclick = () => openWord(+z.dataset.o));
   document.querySelectorAll('#sheet [data-ch]').forEach(z => z.onclick = () => { closeSheet(); dq = z.dataset.ch; studyTab = 'list'; go('study'); });
@@ -3302,7 +3333,7 @@ vStudy = function () {
   seg.insertAdjacentHTML('afterend', srsCard());
   const g = $('#srsGo'); if (g) g.onclick = startReview;
   const sl = starList().length;
-  $('#app').insertAdjacentHTML('beforeend', '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><b>⭐ Sổ tay · ' + sl + ' từ</b><span class="row"><button class="btn" id="stRev2"' + (sl ? '' : ' disabled') + '>Ôn sổ tay</button><button class="btn" id="stDict">Tra từ</button></span></div></div>');
+  $('#app').insertAdjacentHTML('beforeend', '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><b>' + ic('starf', 'star') + ' Sổ tay · ' + sl + ' từ</b><span class="row"><button class="btn" id="stRev2"' + (sl ? '' : ' disabled') + '>Ôn sổ tay</button><button class="btn" id="stDict">Tra từ</button></span></div></div>');
   $('#stRev2').onclick = starReview; $('#stDict').onclick = () => { studyTab = 'list'; vStudy(); };
 };
 
@@ -3375,7 +3406,7 @@ function lpBuild() {
     items.push({ k, kind: 'exam', title: 'Đề nghe · ' + lpLs(k) + ' · ' + title, lines: ls });
   };
   if (S.set.ls.scope === 'star') {
-    const ws = starList(); for (let i = 0; i < ws.length; i += 8) items.push(lpWordItem(ws.slice(i, i + 8), 'Sổ tay ⭐ (' + (i / 8 + 1) + ')'));
+    const ws = starList(); for (let i = 0; i < ws.length; i += 8) items.push(lpWordItem(ws.slice(i, i + 8), 'Sổ tay (' + (i / 8 + 1) + ')'));
     return items;
   }
   lpLessons().forEach(k => {
@@ -3462,7 +3493,10 @@ document.addEventListener('visibilitychange', () => {
 #lp.on{display:flex}
 #lp .lph{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
 #lp .lph b{flex:1;font-size:17px}
-#lp .lpb{width:40px;height:40px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px}
+#lp .lph b{flex:1;font:700 17px var(--round);text-align:center}
+#lp .lpb,#lpmini .lpb{width:44px;height:44px;border-radius:22px;border:0;background:transparent;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;font-size:22px;transition:background .15s,transform .12s}
+#lp .lpb:active,#lpmini .lpb:active{background:color-mix(in srgb,var(--ink) 10%,transparent);transform:scale(.92)}
+#lp .lph .lpb{background:color-mix(in srgb,var(--ink) 7%,transparent);width:38px;height:38px;font-size:19px}
 #lp .lpbody{flex:1;overflow-y:auto;padding:12px 14px 20px;-webkit-overflow-scrolling:touch}
 #lp .lpt{font-weight:700;margin:4px 2px 10px}
 #lp .lpl{display:flex;gap:10px;padding:10px 12px;border-radius:14px;margin-bottom:6px;background:var(--card);border:1px solid transparent;cursor:pointer}
@@ -3474,11 +3508,20 @@ document.addEventListener('visibilitychange', () => {
 #lp .lpl .vi{font-size:14px;color:var(--mute)}
 #lp .lpctl{border-top:1px solid var(--line);padding:10px 14px calc(10px + var(--sab));background:var(--card)}
 #lp .lprow{display:flex;align-items:center;justify-content:center;gap:14px}
-#lp .lpbig{width:64px;height:64px;border-radius:32px;border:0;background:var(--acc);color:#fff;font-size:26px}
+#lp .lpbig{width:72px;height:72px;border-radius:36px;border:0;background:var(--acc);color:#fff;font-size:30px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 10px 24px -10px color-mix(in srgb,var(--acc) 85%,transparent);transition:transform .12s}
+#lp .lpbig:active{transform:scale(.94)}
+#lp .lprow .lpb{font-size:26px;width:52px;height:52px;border-radius:26px}
+#lp .subs{display:flex;justify-content:center;gap:6px;margin-bottom:10px}
+#lp .subs .chip{min-height:30px;padding:4px 12px;font-size:13px}
+.lpart{width:44px;height:44px;border-radius:12px;background:var(--acc2);color:var(--acc);display:inline-flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+.lpart.big{width:56px;height:56px;border-radius:16px;font-size:30px}
 #lp .chips{flex-wrap:wrap}
-#lpmini{position:fixed;left:10px;right:10px;bottom:calc(var(--tabh) + var(--sab) + 8px);z-index:55;display:none;align-items:center;gap:10px;padding:8px 10px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);border:1px solid var(--line)}
+#lpmini{position:fixed;left:14px;right:14px;bottom:calc(var(--tabh) + var(--sab) + 8px);z-index:55;display:none;align-items:center;gap:10px;padding:8px 8px 8px 8px;border-radius:20px;background:var(--card);box-shadow:0 12px 30px -12px rgba(0,0,0,.45);border:1px solid var(--line);max-width:540px;margin:0 auto}
+#lpmini .pp{width:40px;height:40px;border-radius:20px;background:var(--acc);color:#fff;font-size:18px}
 #lpmini.on{display:flex}
-#lpmini .t{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lpmini .t{flex:1;min-width:0;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#lpmini .t b{font-size:14px}
+#lpmini .t .hz{color:var(--mute)}
 body.insess #lpmini{display:none}
 `; document.head.appendChild(st);
   const d = document.createElement('div'); d.id = 'lp'; document.body.appendChild(d);
@@ -3498,8 +3541,8 @@ function lpPaint(scroll) {
     mini.classList.toggle('on', !LP.open && LP.mini && !!it);
     if (!LP.open && LP.mini && it) {
       const ln = it.lines[LP.li] || {};
-      mini.innerHTML = '<span style="font-size:20px">🎧</span><div class="t"><b>' + esc(it.title) + '</b><br><span class="hz">' + esc(ln.zh || '') + '</span></div><button class="lpb" id="lmP">' + (LP.playing ? '⏸' : '▶') + '</button><button class="lpb" id="lmN">⏭</button><button class="lpb" id="lmO">▴</button>';
-      $('#lmP').onclick = () => LP.playing ? lpPause() : lpPlay(); $('#lmN').onclick = () => lpJump(LP.i + 1); $('#lmO').onclick = lpOpen;
+      mini.innerHTML = '<span class="lpart">' + ic('phones') + '</span><div class="t" id="lmT"><b>' + esc(it.title) + '</b><br><span class="hz">' + esc(ln.zh || '') + '</span></div><button class="lpb pp" id="lmP" aria-label="' + (LP.playing ? 'Dừng' : 'Phát') + '">' + ic(LP.playing ? 'pause' : 'play') + '</button><button class="lpb" id="lmN" aria-label="Bài sau">' + ic('next') + '</button>';
+      $('#lmP').onclick = () => LP.playing ? lpPause() : lpPlay(); $('#lmN').onclick = () => lpJump(LP.i + 1); $('#lmT').onclick = lpOpen;
     }
   }
   if (!LP.open) return;
@@ -3507,15 +3550,15 @@ function lpPaint(scroll) {
   if (!LP.set && el.dataset.built === '1' && it && el.dataset.item === String(LP.i)) { // chỉ đổi dòng đang đọc
     el.querySelectorAll('.lpl').forEach(z => z.classList.toggle('cur', +z.dataset.li === LP.li));
     const c = el.querySelector('.lpl.cur'); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    const pb = $('#lpPlay'); if (pb) pb.textContent = LP.playing ? '⏸' : '▶';
+    const pb = $('#lpPlay'); if (pb) pb.innerHTML = ic(LP.playing ? 'pause' : 'play');
     const pi = $('#lpPos'); if (pi) pi.textContent = (LP.i + 1) + '/' + LP.items.length;
     return;
   }
   const sub = o.sub, viOK = !!lpViVoice();
-  let h = '<div class="lph"><button class="lpb" id="lpX" aria-label="Thu nhỏ">▾</button><b>🎧 Nghe thụ động</b><button class="lpb" id="lpSet" aria-label="Cài đặt">⚙</button><button class="lpb" id="lpQ" aria-label="Tắt">✕</button></div><div class="lpbody">';
+  let h = '<div class="lph"><button class="lpb" id="lpX" aria-label="Thu nhỏ">' + ic('down') + '</button><b>Nghe thụ động</b><button class="lpb" id="lpSet" aria-label="Cài đặt">' + ic(LP.set ? 'x' : 'tune') + '</button><button class="lpb" id="lpQ" aria-label="Tắt">' + ic('x') + '</button></div><div class="lpbody">';
   if (LP.set) {
     h += '<div class="card"><b>Nghe gì</b><div class="chips" style="margin-top:8px">' + Object.keys(LPS).map(k => lpChip('src', k, LPS[k], o.src.includes(k))).join('') + '</div>' +
-      '<b style="display:block;margin-top:12px">Phạm vi</b><div class="chips" style="margin-top:8px">' + lpChip('scope', 'cur', '2 bài gần nhất', o.scope === 'cur') + lpChip('scope', 'all', 'Mọi bài đã học', o.scope === 'all') + lpChip('scope', 'star', 'Sổ tay ⭐', o.scope === 'star') + '</div>' +
+      '<b style="display:block;margin-top:12px">Phạm vi</b><div class="chips" style="margin-top:8px">' + lpChip('scope', 'cur', '2 bài gần nhất', o.scope === 'cur') + lpChip('scope', 'all', 'Mọi bài đã học', o.scope === 'all') + lpChip('scope', 'star', 'Sổ tay', o.scope === 'star') + '</div>' +
       '<div class="small mute" style="margin-top:6px">Đang học tới ' + esc(lesTitle(lesNow())) + (CLS ? ' (theo lớp)' : '') + '. Chỉ có bài và từ đã mở.</div>' +
       '<b style="display:block;margin-top:12px">Tốc độ</b><div class="chips" style="margin-top:8px">' + [0.7, 0.8, 0.9, 1].map(r => lpChip('rate', r, r === 1 ? 'Như đề thi' : '×' + r, o.rate === r)).join('') + '</div>' +
       '<b style="display:block;margin-top:12px">Mỗi câu đọc</b><div class="chips" style="margin-top:8px">' + [1, 2, 3].map(r => lpChip('rep', r, r + ' lần', o.rep === r)).join('') + '</div>' +
@@ -3526,7 +3569,7 @@ function lpPaint(scroll) {
       '<label class="sw"><span><b>Trộn thứ tự bài</b></span><input type="checkbox" id="lpSh"' + (o.shuf ? ' checked' : '') + '></label>' +
       '<button class="btn p wide" id="lpDone" style="margin-top:12px">Xong</button></div>';
   } else if (!it) {
-    h += '<div class="card">Chưa có bài nghe trong phạm vi này. Bấm ⚙ để chọn nguồn hoặc phạm vi khác.</div>';
+    h += '<div class="card">Chưa có bài nghe trong phạm vi này. Bấm nút chỉnh ở góc trên để chọn nguồn hoặc phạm vi khác.</div>';
   } else {
     h += '<div class="small mute">' + esc(LPS[it.kind] || '') + ' · bài <span id="lpPos">' + (LP.i + 1) + '/' + LP.items.length + '</span></div><div class="lpt">' + esc(it.title) + '</div>' +
       it.lines.map((l, j) => {
@@ -3536,11 +3579,11 @@ function lpPaint(scroll) {
         const py = l.t ? sPy([l.t]) : (l.w ? wpy(BYO[l.w]) : '');
         return '<div class="lpl" data-li="' + j + '">' + who + '<div>' + (sub.hz ? '<div class="hz">' + hz + '</div>' : '') + (sub.py && py ? '<div class="py">' + py + '</div>' : '') + (sub.vi && l.vi ? '<div class="vi">' + esc(l.vi) + '</div>' : '') + (!sub.hz && !sub.py && !sub.vi ? '<div class="vi">· · ·</div>' : '') + '</div></div>';
       }).join('') +
-      '<details style="margin-top:14px"><summary class="small mute">Danh sách ' + LP.items.length + ' bài</summary>' + LP.items.map((z, j) => '<button class="wrow" data-it="' + j + '" style="width:100%"><span class="mid"><span class="mn">' + (j === LP.i ? '▶ ' : '') + esc(z.title) + '</span></span></button>').join('') + '</details>';
+      '<details style="margin-top:14px"><summary class="small mute">Danh sách ' + LP.items.length + ' bài</summary>' + LP.items.map((z, j) => '<button class="wrow" data-it="' + j + '" style="width:100%"><span class="mid"><span class="mn">' + (j === LP.i ? ic('play') + ' ' : '') + esc(z.title) + '</span></span></button>').join('') + '</details>';
   }
-  h += '</div><div class="lpctl"><div class="chips" style="justify-content:center;margin-bottom:8px">' + lpChip('sub', 'hz', '汉字', sub.hz) + lpChip('sub', 'py', 'pīnyīn', sub.py) + lpChip('sub', 'vi', 'Tiếng Việt', sub.vi) + '</div>' +
-    '<div class="lprow"><button class="lpb" id="lpPI" aria-label="Bài trước">⏮</button><button class="lpb" id="lpPL" aria-label="Câu trước">↺</button><button class="lpbig" id="lpPlay">' + (LP.playing ? '⏸' : '▶') + '</button><button class="lpb" id="lpNL" aria-label="Câu sau">↻</button><button class="lpb" id="lpNI" aria-label="Bài sau">⏭</button></div>' +
-    '<div class="small mute" style="text-align:center;margin-top:6px">×' + o.rate + ' · mỗi câu ' + o.rep + ' lần · ' + (o.loop === 'list' ? 'lặp danh sách' : o.loop === 'item' ? 'lặp 1 bài' : 'hết thì dừng') + (LP.sleepAt ? ' · tắt lúc ' + new Date(LP.sleepAt).toTimeString().slice(0, 5) : '') + '</div></div>';
+  h += '</div><div class="lpctl"><div class="subs">' + lpChip('sub', 'hz', '汉字', sub.hz) + lpChip('sub', 'py', 'Pinyin', sub.py) + lpChip('sub', 'vi', 'Tiếng Việt', sub.vi) + '</div>' +
+    '<div class="lprow"><button class="lpb" id="lpPI" aria-label="Bài trước">' + ic('prev') + '</button><button class="lpb" id="lpPL" aria-label="Câu trước">' + ic('back') + '</button><button class="lpbig" id="lpPlay" aria-label="Phát / dừng">' + ic(LP.playing ? 'pause' : 'play') + '</button><button class="lpb" id="lpNL" aria-label="Câu sau">' + ic('fwd') + '</button><button class="lpb" id="lpNI" aria-label="Bài sau">' + ic('next') + '</button></div>' +
+    '<div class="small mute" style="text-align:center;margin-top:8px">Tốc độ ×' + o.rate + ' · mỗi câu ' + o.rep + ' lần · ' + (o.loop === 'list' ? 'lặp danh sách' : o.loop === 'item' ? 'lặp 1 bài' : 'hết thì dừng') + (LP.sleepAt ? ' · tắt lúc ' + new Date(LP.sleepAt).toTimeString().slice(0, 5) : '') + '</div></div>';
   el.innerHTML = h; el.dataset.built = LP.set ? '0' : '1'; el.dataset.item = String(LP.i);
   $('#lpX').onclick = () => lpClose(false); $('#lpQ').onclick = () => lpClose(true);
   $('#lpSet').onclick = () => { LP.set = !LP.set; lpPaint(true); };
@@ -3566,7 +3609,7 @@ function lpPaint(scroll) {
   if (scroll || true) { const c = el.querySelector('.lpl.cur') || null; el.querySelectorAll('.lpl').forEach(z => z.classList.toggle('cur', +z.dataset.li === LP.li)); const c2 = el.querySelector('.lpl.cur'); if (c2) c2.scrollIntoView({ block: 'center' }); }
 }
 // ---------- lối vào: Hôm nay + Học → Audio ----------
-const lpCardHTML = () => '<div class="card" id="lpCard"><div class="row" style="align-items:center;gap:12px"><span style="font-size:34px">🎧</span><div style="flex:1"><b>Nghe thụ động</b><div class="small mute">Hội thoại, bài đọc, đề nghe và từ của bài đã học, phát liên tục như nghe nhạc, có phụ đề Hán · pinyin · Việt.</div></div></div><div class="row" style="margin-top:10px"><button class="btn p" id="lpGo">' + (LP.playing ? 'Đang phát · mở' : 'Nghe ngay') + '</button><button class="btn" id="lpCfg">Chọn nội dung</button></div></div>';
+const lpCardHTML = () => '<div class="card" id="lpCard"><div class="row" style="align-items:center;gap:12px;flex-wrap:nowrap"><span class="lpart big">' + ic('phones') + '</span><div style="flex:1"><b>Nghe thụ động</b><div class="small mute">Hội thoại, bài đọc, đề nghe và từ của bài đã học, phát liên tục như nghe nhạc, có phụ đề Hán · pinyin · Việt.</div></div></div><div class="row" style="margin-top:10px"><button class="btn p" id="lpGo">' + (LP.playing ? ic('pause') + 'Đang phát · mở' : ic('play') + 'Nghe ngay') + '</button><button class="btn" id="lpCfg">' + ic('tune') + 'Chọn nội dung</button></div></div>';
 function lpBindCard() { const g = $('#lpGo'); if (g) g.onclick = () => { lpOpen(); if (!LP.playing) lpPlay(); }; const c = $('#lpCfg'); if (c) c.onclick = () => { LP.set = true; lpOpen(); }; }
 const _vToday1 = vToday;
 vToday = function () { _vToday1(); if (inSession() || view !== 'today') return; const c = $('#clsCard'); if (c) c.insertAdjacentHTML('afterend', lpCardHTML()); else { const f = $('#app').querySelector('.card'); if (f) f.insertAdjacentHTML('afterend', lpCardHTML()); else $('#app').insertAdjacentHTML('beforeend', lpCardHTML()); } lpBindCard(); };
@@ -3683,8 +3726,8 @@ function fabUpdate() {
   if (fabObs) { fabObs.disconnect(); fabObs = null; }
   const src = view === 'today' && !inSession() ? ($('#fstart') || $('#fresume')) : null;
   if (!src) { fab.classList.remove('on'); fab.innerHTML = ''; return; }
-  const label = src.id === 'fstart' ? '▶ Bắt đầu học · ' + (src.textContent.match(/\d+\s*phút/) || ['hôm nay'])[0] : '▶ ' + src.textContent;
-  fab.innerHTML = '<button class="btn p">' + esc(label) + '</button>';
+  const label = src.id === 'fstart' ? 'Bắt đầu học · ' + (src.textContent.match(/\d+\s*phút/) || ['hôm nay'])[0] : src.textContent;
+  fab.innerHTML = '<button class="btn p">' + ic('play') + esc(label) + '</button>';
   if (!$('#fabsp')) $('#app').insertAdjacentHTML('beforeend', '<div id="fabsp" style="height:72px"></div>'); // chừa chỗ để nút nổi không che nội dung cuối trang
   fab.firstChild.onclick = () => { haptic(); src.click(); };
   if ('IntersectionObserver' in window) {
@@ -3722,7 +3765,7 @@ function navBack() {
     if (mode === 'edge') { if (Math.abs(dy) > 60) { mode = ''; edge().style.opacity = 0; return; } edge().style.opacity = Math.min(1, dx / 90); }
     else if (mode === 'ptr') {
       if (dy < 0 || Math.abs(dx) > dy) { ptr().style.transform = 'translate(-50%,-70px)'; return; }
-      const p = ptr(), ok = dy > 90; p.textContent = ok ? '↻ Thả để đồng bộ' : '↓ Kéo để đồng bộ'; p.classList.toggle('go', ok);
+      const p = ptr(), ok = dy > 90; p.innerHTML = ok ? ic('sync') + ' Thả để đồng bộ' : ic('arrowdown') + ' Kéo để đồng bộ'; p.classList.toggle('go', ok);
       p.style.transform = 'translate(-50%,' + Math.min(40, dy / 3 - 30) + 'px)';
     }
   }, { passive: true });
@@ -3768,6 +3811,8 @@ html{overscroll-behavior:none}
 .hchip .dot{width:8px;height:8px;border-radius:50%;background:var(--t0)}
 .hchip.ok .dot{background:#30b15f}.hchip.busy .dot{background:#f0a020;animation:pulse 1s infinite}.hchip.err .dot{background:#e5484d}
 .hchip.fire b{font-weight:750}
+.hchip.fire .ic{color:#f2711c;width:18px;height:18px}
+.hchip.fire.zero .ic{color:var(--mute)}
 @keyframes pulse{50%{opacity:.35}}
 #ptr{position:absolute;top:calc(100% + 6px);left:50%;transform:translate(-50%,-14px) scale(.9);opacity:0;transition:transform .18s,opacity .18s;z-index:5}
 #ptr.show{opacity:1;transform:translate(-50%,0) scale(1)}
@@ -3795,10 +3840,11 @@ h2{font:750 19px/1.3 var(--round)}
 .mode{border-radius:22px}
 .qcard{border-radius:28px}
 #sheet .body{border-radius:30px 30px 0 0}
+body:has(#sheet.on) #lpmini,body:has(#sheet.on) #fab,body:has(#lp.on) #fab{display:none!important}
 `; document.head.appendChild(st);
   // chip 🔥 + chip đồng bộ trên đầu trang
   const inn = document.querySelector('#top .in');
-  if (inn && !$('#hdr')) inn.insertAdjacentHTML('beforeend', '<div id="hdr"><button class="hchip fire" id="hFire" aria-label="Chuỗi ngày học">🔥 <b>0</b></button><button class="hchip" id="hSync" aria-label="Đồng bộ"><span class="dot"></span><span class="t">Trên máy</span></button></div>');
+  if (inn && !$('#hdr')) inn.insertAdjacentHTML('beforeend', '<div id="hdr"><button class="hchip fire" id="hFire" aria-label="Chuỗi ngày học">' + ic('flame') + '<b>0</b></button><button class="hchip" id="hSync" aria-label="Đồng bộ"><span class="dot"></span><span class="t">Trên máy</span></button></div>');
   const p = $('#ptr'); if (p && inn) inn.appendChild(p); // nhãn "kéo để đồng bộ" nằm ngay dưới đầu trang, không đè Dynamic Island
   const hs = $('#hSync'); if (hs) hs.onclick = () => { if (inSession()) return; goSettings(); };
   const hf = $('#hFire'); if (hf) hf.onclick = () => { if (inSession()) return; meTab = meTab === 'set' ? 'prog' : meTab; go('me'); };
@@ -3806,17 +3852,16 @@ h2{font:750 19px/1.3 var(--round)}
 function hdrSync(t) {
   const c = $('#hSync'); if (!c) return; t = String(t || '');
   let cls = '', txt = 'Trên máy';
-  if (/Đang/.test(t)) { cls = 'busy'; txt = 'Đang đồng bộ'; }
-  else if (/lỗi|Lỗi|không|Không/.test(t) && !/Chỉ lưu/.test(t)) { cls = 'err'; txt = 'Lỗi đồng bộ'; }
-  else if (/Offline/.test(t)) { cls = ''; txt = 'Offline'; }
-  else if (/Chỉ lưu|bật đồng bộ/.test(t)) { cls = ''; txt = 'Trên máy'; }
-  else if (t) { cls = 'ok'; const m = t.match(/\d{1,2}:\d{2}/); txt = m ? 'Đã lưu ' + m[0] : 'Đã đồng bộ'; }
+  if (/^Đang/.test(t)) { cls = 'busy'; txt = 'Đang đồng bộ'; }
+  else if (/^Đã đồng bộ/.test(t)) { cls = 'ok'; const m = t.match(/\d{1,2}:\d{2}/); txt = m ? 'Đã lưu ' + m[0] : 'Đã đồng bộ'; }
+  else if (/^Offline/.test(t)) { txt = 'Offline'; }
+  else if (/Token|Chưa đồng bộ được|gist/.test(t)) { cls = 'err'; txt = 'Lỗi đồng bộ'; }
   c.className = 'hchip ' + cls; c.querySelector('.t').textContent = txt;
 }
 const _setSyncF = setSync;
 setSync = function (t) { _setSyncF(t); try { hdrSync(t); } catch (e) {} };
 try { hdrSync(syncMsg); } catch (e) {}
-function hdrFire() { const f = $('#hFire'); if (!f) return; try { const n = streak(); f.querySelector('b').textContent = n; f.style.opacity = n ? 1 : .7; } catch (e) {} }
+function hdrFire() { const f = $('#hFire'); if (!f) return; try { const n = streak(); f.querySelector('b').textContent = n; f.classList.toggle('zero', !n); } catch (e) {} }
 const _renderF = render;
 render = function () { _renderF(); hdrFire(); };
 // nhãn kéo đồng bộ: hiện/ẩn bằng class thay vì đẩy ra khỏi màn hình
