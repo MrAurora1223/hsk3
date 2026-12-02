@@ -27,6 +27,9 @@ final class Store {
     var words: [WordInfo] = []
     var byWord: [String: WordInfo] = [:]
     var strokes: [String: [String]] = [:]
+    var rads: [RadInfo] = []
+    var radBy: [String: RadInfo] = [:]
+    var chx: [String: String] = [:]      // chữ → bộ tra từ điển
     var start: Date = Date()
 
     private init() {
@@ -45,6 +48,15 @@ final class Store {
             }
         }
         strokes = obj["g"] as? [String: [String]] ?? [:]
+        if let rs = obj["rs"] as? [String: [String]] { for (k, v) in rs where strokes[k] == nil { strokes[k] = v } }
+        chx = obj["chx"] as? [String: String] ?? [:]
+        if let arr = obj["rad"] as? [[Any]] {
+            for a in arr where a.count >= 7 {
+                let r = RadInfo(g: a[0] as? String ?? "", name: a[1] as? String ?? "", py: a[2] as? String ?? "", vi: a[3] as? String ?? "",
+                                kangxi: (a[4] as? NSNumber)?.intValue ?? 0, chars: a[5] as? String ?? "", cls: (a[6] as? NSNumber)?.boolValue ?? false)
+                rads.append(r); radBy[r.g] = r
+            }
+        }
         var c = DateComponents(); c.year = 2026; c.month = 11; c.day = 30
         var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh") ?? .current
         start = cal.date(from: c) ?? Date()
@@ -56,6 +68,16 @@ final class Store {
         let n = cal.dateComponents([.day], from: cal.startOfDay(for: start), to: cal.startOfDay(for: d)).day ?? 0
         return n + 1
     }
+}
+
+struct RadInfo: Hashable {
+    let g: String       // bộ
+    let name: String    // tên gọi (giữ như file lớp nếu có)
+    let py: String
+    let vi: String
+    let kangxi: Int
+    let chars: String   // các chữ trong sách thuộc bộ này (theo thứ tự học)
+    let cls: Bool       // bộ trong tài liệu lớp
 }
 
 // MARK: - Từ hiển thị
@@ -82,21 +104,22 @@ func makeCard(w: String, py: String?, vi: String?, lapses: Int) -> Card {
 
 enum Feed {
     static let gist = "https://api.github.com/gists/ff92db5a53fa05da7072c9dca262528b"
-    static let cacheKey = "hsk3.weak.v1"
-    static let cacheTime = "hsk3.weak.time"
+    static let cacheKey = "hsk3.summary.v1"
+
+    /// file tóm tắt mới nhất (mất mạng thì bản đã lưu lần trước)
+    static func summary() async -> [String: Any]? {
+        if let fresh = await fetch() {
+            if let d = try? JSONSerialization.data(withJSONObject: fresh) { UserDefaults.standard.set(d, forKey: cacheKey) }
+            return fresh
+        }
+        if let d = UserDefaults.standard.data(forKey: cacheKey), let old = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { return old }
+        return nil
+    }
 
     /// trả về (danh sách từ hay quên, true nếu là từ hay quên thật)
     static func load() async -> ([Card], Bool) {
-        if let fresh = await fetch() {
-            if let d = try? JSONSerialization.data(withJSONObject: fresh) {
-                UserDefaults.standard.set(d, forKey: cacheKey)
-                UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: cacheTime)
-            }
-            let cards = parse(fresh)
-            if !cards.isEmpty { return (cards, true) }
-        } else if let d = UserDefaults.standard.data(forKey: cacheKey),
-                  let old = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] {
-            let cards = parse(old)
+        if let sum = await summary(), let weak = sum["weak"] as? [[String: Any]] {
+            let cards = parse(weak)
             if !cards.isEmpty { return (cards, true) }
         }
         return (recent(), false)
@@ -118,7 +141,7 @@ enum Feed {
         return list.map { makeCard(w: $0.w, py: $0.py, vi: $0.vi, lapses: 0) }
     }
 
-    static func fetch() async -> [[String: Any]]? {
+    static func fetch() async -> [String: Any]? {
         guard let url = URL(string: gist) else { return nil }
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -132,7 +155,7 @@ enum Feed {
            let r2 = try? await URLSession.shared.data(from: ru), let s = String(data: r2.0, encoding: .utf8) { content = s }
         guard let cd = content.data(using: .utf8),
               let sum = try? JSONSerialization.jsonObject(with: cd) as? [String: Any] else { return nil }
-        return sum["weak"] as? [[String: Any]] ?? []
+        return sum
     }
 }
 
@@ -504,6 +527,393 @@ struct InlineView: View {
     }
 }
 
+
+// MARK: - Widget "Hôm nay"
+
+struct DayEntry: TimelineEntry {
+    let date: Date
+    let day: Int            // ngày N (1…168)
+    let left: Int           // còn bao nhiêu ngày tới thi
+    let streak: Int?
+    let due: Int?
+    let behind: Int?
+    let words: [Card]       // từ mới hôm nay
+    let asOf: Date?
+}
+
+let EXAM_N = 168
+
+func vnDateString(_ d: Date) -> String {
+    let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh"); f.dateFormat = "yyyy-MM-dd"
+    return f.string(from: d)
+}
+
+struct DayProvider: TimelineProvider {
+    func placeholder(in context: Context) -> DayEntry {
+        DayEntry(date: Date(), day: 3, left: 165, streak: 2, due: 12, behind: 0,
+                 words: ["学生", "大家", "您", "同学"].map { makeCard(w: $0, py: nil, vi: nil, lapses: 0) }, asOf: Date())
+    }
+    func getSnapshot(in context: Context, completion: @escaping (DayEntry) -> Void) {
+        if context.isPreview { completion(placeholder(in: context)); return }
+        Task { completion(await make(Date())) }
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<DayEntry>) -> Void) {
+        Task {
+            let now = Date()
+            let e = await make(now)
+            // sang ngày mới thì vẽ lại; trong ngày làm mới mỗi giờ
+            var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh") ?? .current
+            let midnight = cal.startOfDay(for: now.addingTimeInterval(86400)).addingTimeInterval(60)
+            let next = min(now.addingTimeInterval(3600), midnight)
+            completion(Timeline(entries: [e], policy: .after(next)))
+        }
+    }
+    func make(_ now: Date) async -> DayEntry {
+        let n = Store.shared.dayN(now)
+        let sum = await Feed.summary()
+        var words: [Card] = []
+        if let plan = sum?["plan7d"] as? [[String: Any]], let today = plan.first(where: { ($0["date"] as? String) == vnDateString(now) }),
+           let nw = today["newWords"] as? [[Any]] {
+            words = nw.compactMap { a in
+                guard let w = a.first as? String else { return nil }
+                return makeCard(w: w, py: a.count > 1 ? a[1] as? String : nil, vi: a.count > 3 ? a[3] as? String : nil, lapses: 0)
+            }
+        }
+        if words.isEmpty { words = Store.shared.words.filter { $0.day == n }.map { makeCard(w: $0.w, py: $0.py, vi: $0.vi, lapses: 0) } }
+        var asOf: Date? = nil
+        if let s = sum?["asOf"] as? String { asOf = ISO8601DateFormatter().date(from: s) ?? { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f.date(from: s) }() }
+        let fresh = asOf.map { now.timeIntervalSince($0) < 36 * 3600 } ?? false
+        return DayEntry(date: now, day: n, left: max(0, EXAM_N - n), streak: fresh ? (sum?["streak"] as? NSNumber)?.intValue : nil,
+                        due: fresh ? (sum?["dueToday"] as? NSNumber)?.intValue : nil, behind: fresh ? (sum?["behindPlan"] as? NSNumber)?.intValue : nil,
+                        words: words, asOf: asOf)
+    }
+}
+
+let todayURL = URL(string: "hsk3://today?start=1")!
+
+struct Seal: View {
+    let left: Int
+    let p: Pal
+    var size: CGFloat = 1
+    var body: some View {
+        VStack(spacing: 1 * size) {
+            Text("\(left)").font(.system(size: 21 * size, weight: .heavy, design: .rounded))
+            Text("ngày tới thi").font(.system(size: 9 * size, weight: .bold, design: .rounded))
+        }
+        .foregroundColor(p.onAcc)
+        .frame(width: 64 * size, height: 56 * size)
+        .background(RoundedRectangle(cornerRadius: 12 * size, style: .continuous).fill(p.acc))
+        .overlay(RoundedRectangle(cornerRadius: 10 * size, style: .continuous).inset(by: 3 * size).stroke(p.onAcc.opacity(0.9), lineWidth: 1.2))
+        .rotationEffect(.degrees(4))
+    }
+}
+
+struct Stat: View {
+    let value: String
+    let label: String
+    let p: Pal
+    var hot = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value).font(.system(size: 17, weight: .bold, design: .rounded)).foregroundColor(hot ? p.acc : p.ink)
+            Text(label).font(.system(size: 10.5, weight: .medium)).foregroundColor(p.mute).lineLimit(1)
+        }
+    }
+}
+
+struct DaySmall: View {
+    let e: DayEntry
+    let p: Pal
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Hôm nay").font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundColor(p.mute)
+                    Text("Ngày \(e.day)").font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundColor(p.ink).minimumScaleFactor(0.7).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            Text("/\(EXAM_N) · còn \(e.left) ngày").font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundColor(p.acc)
+            Spacer(minLength: 4)
+            HStack(spacing: 12) {
+                Stat(value: "\(e.words.count)", label: "từ mới", p: p, hot: true)
+                Stat(value: e.due.map { "\($0)" } ?? "–", label: "thẻ ôn", p: p)
+                Stat(value: e.streak.map { "\($0)" } ?? "–", label: "chuỗi", p: p)
+            }
+        }
+        .widgetURL(todayURL)
+    }
+}
+
+struct DayMedium: View {
+    let e: DayEntry
+    let p: Pal
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Hôm nay").font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundColor(p.mute)
+                Text("Ngày \(e.day)").font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundColor(p.ink).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 4)
+                Seal(left: e.left, p: p, size: 0.86)
+                Spacer(minLength: 4)
+                HStack(spacing: 10) {
+                    Stat(value: e.due.map { "\($0)" } ?? "–", label: "thẻ ôn", p: p)
+                    Stat(value: e.streak.map { "\($0)" } ?? "–", label: "chuỗi", p: p)
+                }
+            }
+            .frame(width: 112, alignment: .leading)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text(e.words.isEmpty ? "Hôm nay không có từ mới" : "\(e.words.count) từ mới").font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundColor(p.mute)
+                    Spacer(minLength: 0)
+                    if let b = e.behind, b > 0 { Text("trễ \(b)").font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundColor(p.acc) }
+                }
+                ForEach(Array(e.words.prefix(4).enumerated()), id: \.offset) { k, c in
+                    HStack(spacing: 8) {
+                        Text(c.w).font(.system(size: 18, weight: .medium)).foregroundColor(p.ink).lineLimit(1).minimumScaleFactor(0.6).frame(width: 52, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 0) {
+                            pinyinText(c, p).font(.system(size: 12.5, weight: .semibold, design: .rounded)).lineLimit(1)
+                            Text(c.vi).font(.system(size: 11)).foregroundColor(p.mute).lineLimit(1)
+                        }
+                    }
+                    .padding(.top, k == 0 ? 6 : 4)
+                }
+                Spacer(minLength: 0)
+                Text("Bắt đầu học").font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundColor(p.onAcc)
+                    .frame(maxWidth: .infinity).padding(.vertical, 7)
+                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(p.acc))
+            }
+        }
+        .widgetURL(todayURL)
+    }
+}
+
+struct DayCircular: View {
+    let e: DayEntry
+    var body: some View {
+        Gauge(value: Double(min(e.day, EXAM_N)), in: 0...Double(EXAM_N)) {
+            Text("thi")
+        } currentValueLabel: {
+            Text("\(e.left)").font(.system(size: 18, weight: .bold, design: .rounded))
+        }
+        .gaugeStyle(.accessoryCircular)
+        .widgetURL(todayURL)
+    }
+}
+
+struct DayRect: View {
+    let e: DayEntry
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Ngày \(e.day) · còn \(e.left) ngày").font(.system(size: 15, weight: .bold, design: .rounded))
+            Text("\(e.words.count) từ mới" + (e.due.map { " · \($0) thẻ ôn" } ?? "")).font(.system(size: 13, weight: .medium)).lineLimit(1)
+            Text(e.words.prefix(3).map { $0.w }.joined(separator: " ")).font(.system(size: 12)).opacity(0.75).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .widgetURL(todayURL)
+    }
+}
+
+struct DayView: View {
+    @Environment(\.widgetFamily) var family
+    @Environment(\.colorScheme) var scheme
+    let e: DayEntry
+    var body: some View {
+        let p = Pal(dark: scheme == .dark)
+        Group {
+            switch family {
+            case .systemSmall: DaySmall(e: e, p: p)
+            case .accessoryCircular: DayCircular(e: e)
+            case .accessoryRectangular: DayRect(e: e)
+            case .accessoryInline: Text("Ngày \(e.day) · còn \(e.left) ngày · \(e.words.count) từ mới").widgetURL(todayURL)
+            default: DayMedium(e: e, p: p)
+            }
+        }
+        .containerBackground(for: .widget) {
+            if family == .accessoryCircular || family == .accessoryRectangular || family == .accessoryInline { Color.clear } else { p.card }
+        }
+    }
+}
+
+struct TodayWidget: Widget {
+    let kind = "HSK3Today"
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: DayProvider()) { e in DayView(e: e) }
+            .configurationDisplayName("Hôm nay")
+            .description("Ngày học, số ngày tới thi, thẻ cần ôn và từ mới hôm nay. Chạm để bắt đầu học.")
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+// MARK: - Widget "Bộ thủ"
+
+struct RadEntry: TimelineEntry {
+    let date: Date
+    let r: RadInfo?
+    let seen: [String]      // chữ đã học có bộ này
+    let fromToday: Bool
+    let index: Int
+    let total: Int
+}
+
+func radicalsForToday(_ n: Int) -> ([RadInfo], Int) {
+    let st = Store.shared
+    var list: [RadInfo] = []
+    var seen = Set<String>()
+    // bộ của các chữ trong từ mới hôm nay (bỏ bộ một nét)
+    for w in st.words where w.day == n {
+        for ch in w.w { if let g = st.chx[String(ch)], let r = st.radBy[g], r.kangxi > 6 || r.cls, !seen.contains(g) { list.append(r); seen.insert(g) } }
+    }
+    let todayCount = list.count
+    // rồi tới các bộ trong tài liệu lớp
+    for r in st.rads where r.cls && !seen.contains(r.g) { list.append(r); seen.insert(r.g) }
+    return (list, todayCount)
+}
+
+struct RadProvider: TimelineProvider {
+    func placeholder(in context: Context) -> RadEntry { entry(Date(), slotShift: 0) }
+    func getSnapshot(in context: Context, completion: @escaping (RadEntry) -> Void) { completion(entry(Date(), slotShift: 0)) }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<RadEntry>) -> Void) {
+        let now = Date(), step: TimeInterval = 2 * 3600
+        let slot = Int(now.timeIntervalSince1970 / step)
+        var es: [RadEntry] = []
+        for k in 0..<6 { let d = Date(timeIntervalSince1970: TimeInterval(slot + k) * step); es.append(entry(k == 0 ? now : d, slotShift: k)) }
+        completion(Timeline(entries: es, policy: .atEnd))
+    }
+    func entry(_ d: Date, slotShift: Int) -> RadEntry {
+        let n = max(1, Store.shared.dayN(d))
+        let (list, todayCount) = radicalsForToday(n)
+        guard !list.isEmpty else { return RadEntry(date: d, r: nil, seen: [], fromToday: false, index: 0, total: 0) }
+        // trong ngày: xoay vòng các bộ của chữ hôm nay trước (2 giờ đổi 1 bộ)
+        let pool = todayCount > 0 ? Array(list.prefix(max(todayCount, 3))) : list
+        let slot = Int(d.timeIntervalSince1970 / 7200)
+        let i = (slot + n * 7) % pool.count
+        let r = pool[i]
+        let learned = Set(Store.shared.words.filter { $0.day <= n }.flatMap { $0.w.map(String.init) })
+        let seen = r.chars.map(String.init).filter { learned.contains($0) && $0 != r.g }
+        return RadEntry(date: d, r: r, seen: Array(seen.prefix(6)), fromToday: i < todayCount, index: i, total: pool.count)
+    }
+}
+
+func radURL(_ g: String) -> URL {
+    var c = URLComponents(); c.scheme = "hsk3"; c.host = "radical"; c.queryItems = [URLQueryItem(name: "g", value: g)]
+    return c.url ?? URL(string: "hsk3://open")!
+}
+
+struct RadHeader: View {
+    let e: RadEntry
+    let p: Pal
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("部").font(.system(size: 11, weight: .bold)).foregroundColor(p.onAcc)
+                .frame(width: 18, height: 18).background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(p.acc))
+            Text(e.fromToday ? "Bộ thủ chữ hôm nay" : "Bộ thủ của lớp").font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundColor(p.mute).lineLimit(1)
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+struct RadSmall: View {
+    let e: RadEntry
+    let p: Pal
+    var body: some View {
+        if let r = e.r {
+            VStack(alignment: .leading, spacing: 0) {
+                RadHeader(e: e, p: p)
+                Spacer(minLength: 6)
+                HStack(spacing: 10) {
+                    GridTile(ch: r.g, size: 60, p: p)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(e.seen.prefix(3).joined(separator: " ")).font(.system(size: 17, weight: .medium)).foregroundColor(p.ink).lineLimit(1)
+                        if !r.py.isEmpty { Text(r.py).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundColor(p.tone(toneOf(r.py))) }
+                    }
+                }
+                Spacer(minLength: 6)
+                Text(r.name).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundColor(p.ink).lineLimit(1).minimumScaleFactor(0.7)
+                Text(r.vi).font(.system(size: 12, weight: .medium)).foregroundColor(p.mute).lineLimit(1)
+            }
+            .widgetURL(radURL(r.g))
+        }
+    }
+}
+
+struct RadMedium: View {
+    let e: RadEntry
+    let p: Pal
+    var body: some View {
+        if let r = e.r {
+            HStack(spacing: 14) {
+                GridTile(ch: r.g, size: 112, p: p)
+                VStack(alignment: .leading, spacing: 0) {
+                    RadHeader(e: e, p: p)
+                    Text(r.name).font(.system(size: 20, weight: .bold, design: .rounded)).foregroundColor(p.ink).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 6)
+                    HStack(spacing: 6) {
+                        if !r.py.isEmpty { Text(r.py).font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundColor(p.tone(toneOf(r.py))) }
+                        Text(r.vi).font(.system(size: 13.5, weight: .medium)).foregroundColor(p.ink).lineLimit(2)
+                    }
+                    .padding(.top, 2)
+                    Spacer(minLength: 4)
+                    if !e.seen.isEmpty {
+                        Text("Chữ đã học").font(.system(size: 10.5, weight: .semibold)).tracking(0.4).foregroundColor(p.faint)
+                        Text(e.seen.joined(separator: "  ")).font(.system(size: 19, weight: .medium)).foregroundColor(p.ink).lineLimit(1).minimumScaleFactor(0.6)
+                    } else {
+                        Text(r.kangxi > 0 ? "Bộ số \(r.kangxi) (Khang Hy)" : "Bộ phận hay gặp").font(.system(size: 11.5, weight: .medium)).foregroundColor(p.faint)
+                    }
+                }
+            }
+            .widgetURL(radURL(r.g))
+        }
+    }
+}
+
+struct RadRect: View {
+    let e: RadEntry
+    var body: some View {
+        if let r = e.r {
+            HStack(spacing: 8) {
+                Text(r.g).font(.system(size: 30, weight: .medium))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(r.name).font(.system(size: 14, weight: .bold, design: .rounded)).lineLimit(1)
+                    Text(r.vi).font(.system(size: 12)).lineLimit(1)
+                    Text(e.seen.prefix(4).joined(separator: " ")).font(.system(size: 12)).opacity(0.75).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .widgetURL(radURL(r.g))
+        }
+    }
+}
+
+struct RadView: View {
+    @Environment(\.widgetFamily) var family
+    @Environment(\.colorScheme) var scheme
+    let e: RadEntry
+    var body: some View {
+        let p = Pal(dark: scheme == .dark)
+        Group {
+            if e.r == nil { Text("Mở app HSK 3").font(.system(size: 13)).foregroundColor(p.mute) }
+            else {
+                switch family {
+                case .systemSmall: RadSmall(e: e, p: p)
+                case .accessoryRectangular: RadRect(e: e)
+                default: RadMedium(e: e, p: p)
+                }
+            }
+        }
+        .containerBackground(for: .widget) { if family == .accessoryRectangular { Color.clear } else { p.card } }
+    }
+}
+
+struct RadicalWidget: Widget {
+    let kind = "HSK3Radical"
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: RadProvider()) { e in RadView(e: e) }
+            .configurationDisplayName("Bộ thủ")
+            .description("Bộ thủ trong chữ hôm nay và 31 bộ của lớp, đổi mỗi 2 giờ.")
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+    }
+}
+
 // MARK: - Widget
 
 struct EntryView: View {
@@ -547,5 +957,9 @@ struct WeakWordsWidget: Widget {
 
 @main
 struct HSK3WidgetBundle: WidgetBundle {
-    var body: some Widget { WeakWordsWidget() }
+    var body: some Widget {
+        WeakWordsWidget()
+        TodayWidget()
+        RadicalWidget()
+    }
 }
