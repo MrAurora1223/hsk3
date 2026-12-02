@@ -566,7 +566,7 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
 // ---------- state ----------
 // S.c[order] = [box, dueN, lapses, introN, updatedMs]; S.d[N][device] = [seconds, newCount, reviewCount, correctCount]
 const LS_KEY = 'hsk3-giaotrinh-v1';
-const APPV = '2026.12.02b';
+const APPV = '2026.12.02c';
 let S = { c: {}, d: {}, w: {}, x: [], t: [], k: [], r: [], s: {}, e: {}, set: { rate: 0.8, pyFront: false, tone: true, modes: ['nghia','chu','nghe','viet'] } };
 let DEV = 'd' + Math.random().toString(36).slice(2, 8);
 try { const x = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (x && x.c) S = Object.assign(S, x); const dv = localStorage.getItem(LS_KEY + '-dev'); if (dv) DEV = dv; else localStorage.setItem(LS_KEY + '-dev', DEV); } catch (e) {}
@@ -4983,9 +4983,11 @@ try { if (!inSession()) render(); } catch (e) {}
 
 // =====================================================================
 // 2026.12.02b: WIDGET iOS "Từ hay quên" — chỉ chạy trong app iOS.
-// Widget đọc 10 từ hay quên trong hsk3-summary.json (gist). Chạm widget mở app bằng:
+// 3 widget: Từ hay quên · Hôm nay · Bộ thủ. Dữ liệu đọc từ hsk3-summary.json (gist). Chạm widget mở app bằng:
 //   hsk3://word?w=<chữ>      → mở thẻ từ đó
 //   hsk3://review?w=a,b,c    → ôn đúng các từ đó
+//   hsk3://today?start=1     → Hôm nay, bắt đầu buổi học
+//   hsk3://radical?g=<bộ>    → mở tờ chi tiết bộ thủ
 // Sau mỗi lần đồng bộ xong, app gọi HskAudio.reloadWidgets() để widget lấy dữ liệu mới ngay.
 // =====================================================================
 (() => {
@@ -5006,6 +5008,18 @@ try { if (!inSession()) render(); } catch (e) {}
       const o = findO(ws[0]); if (o == null) return;
       if (!inSession() && !PQ) { closeSheet(); go('today'); }
       setTimeout(() => openWord(o), 120);
+      return;
+    }
+    if (kind === 'today') {
+      if (inSession() || PQ) return;
+      closeSheet(); go('today');
+      if (u.searchParams.get('start') === '1') setTimeout(() => { try { flowStart('full'); } catch (e) {} }, 250);
+      return;
+    }
+    if (kind === 'radical') {
+      const g = u.searchParams.get('g'); if (!g || typeof rdSheet !== 'function') return;
+      if (!inSession() && !PQ) { closeSheet(); studyTab = 'bt'; rdSub = ''; go('study'); }
+      setTimeout(() => rdSheet(g), 150);
       return;
     }
     if (kind === 'review') {
@@ -5029,6 +5043,207 @@ try { if (!inSession()) render(); } catch (e) {}
   setSync = function (t) { _setSyncW(t); if (/^Đã đồng bộ/.test(String(t || ''))) reload(); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') reload(); });
 })();
+
+// =====================================================================
+// 2026.12.02c: GIAO DIỆN iPhone — gọn, mượt, đồng bộ (theo claude_HSK3-quy-uoc-thiet-ke-va-cap-nhat-app.md)
+// - Hôm nay: ghi chú thành chip gập; nút "Bắt đầu học" vào thẻ ngày; lối tắt 2×2; Bám lớp (chưa bật) dời xuống cuối
+// - Tiêu đề lớn thu nhỏ khi cuộn (kiểu app Apple); chuyển màn mờ dần + trượt nhẹ
+// - Tờ chi tiết kéo xuống để đóng; màn "Xong buổi học" có hiệu ứng con dấu, đếm số, chuỗi ngày
+// - Danh sách từ: chữ Hán nét Khải trên ô 田字格 như thẻ từ
+// =====================================================================
+(() => { const st = document.createElement('style'); st.textContent = `
+/* chip ghi chú gập */
+details.nchip{background:var(--warnbg);border-radius:16px;margin-bottom:10px;font-size:14px;overflow:hidden}
+details.nchip>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:11px 14px;cursor:pointer;-webkit-user-select:none;user-select:none}
+details.nchip>summary::-webkit-details-marker{display:none}
+details.nchip>summary .nd{width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none}
+details.nchip>summary .nt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--ink)}
+details.nchip>summary .nv{color:var(--mute);transition:transform .2s;flex:none}
+details.nchip[open]>summary .nv{transform:rotate(90deg)}
+details.nchip .nb{padding:0 14px 12px;color:var(--ink);line-height:1.5}
+details.nchip .nb .note{background:none;padding:0;margin:0}
+/* thẻ ngày có nút chính */
+.hero .hcta{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.hero .hcta .btn.p.wide{min-height:54px;font-size:16.5px}
+.hero .hrow{display:flex;gap:8px}
+.hero .hrow .btn{flex:1;font-size:14px;padding:10px 8px}
+.hero details.fsd{margin-top:2px}
+.hero details.fsd>summary{list-style:none;font-size:13px;color:var(--mute);cursor:pointer;padding:4px 2px;text-align:center}
+.hero details.fsd>summary::-webkit-details-marker{display:none}
+.hero details.fsd .fsteps{margin:6px 0 0}
+.hero .late{font-size:12.5px;color:var(--mute);margin:2px 2px 0;line-height:1.45}
+.hero #next{display:none}
+/* lối tắt 2×2 */
+.qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.qtile{border:0;background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:14px;display:flex;gap:12px;align-items:center;text-align:left;min-height:76px;transition:transform .12s}
+.qtile:active{transform:scale(.97)}
+.qtile .qi{width:40px;height:40px;border-radius:12px;background:var(--acc2);color:var(--acc);display:flex;align-items:center;justify-content:center;font:700 21px "PingFang SC","Noto Sans SC",sans-serif;flex:none}
+.qtile b{display:block;font:650 15px/1.25 var(--round)}
+.qtile span{display:block;font-size:12px;color:var(--mute);line-height:1.3;margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+details.clsd>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer;font:650 16px var(--round)}
+details.clsd>summary::-webkit-details-marker{display:none}
+details.clsd>summary small{font:500 13px system-ui;color:var(--mute);margin-left:auto;margin-right:22px}
+details.clsd>.card{box-shadow:none;padding:12px 0 0;margin:0}
+/* tiêu đề lớn thu nhỏ khi cuộn */
+#ttl{transform-origin:left center;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+#top{transition:box-shadow .22s,padding .22s,background .22s}
+#top.scrolled{box-shadow:0 1px 0 color-mix(in srgb,var(--line) 85%,transparent);padding-bottom:6px}
+#top.scrolled #ttl{transform:scale(.66)}
+#top.scrolled .hchip{height:30px}
+/* chuyển màn */
+@keyframes vin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#app.vin>*{animation:vin .26s cubic-bezier(.2,.8,.2,1) both}
+#app.vin>*:nth-child(2){animation-delay:.03s}#app.vin>*:nth-child(3){animation-delay:.06s}#app.vin>*:nth-child(4){animation-delay:.09s}#app.vin>*:nth-child(n+5){animation-delay:.12s}
+@media (prefers-reduced-motion: reduce){#app.vin>*{animation:none}}
+/* tờ chi tiết kéo để đóng */
+#sheet .body.drag{transition:none!important}
+#sheet .body.snap{transition:transform .28s cubic-bezier(.2,.8,.2,1)!important}
+/* xong buổi học */
+@keyframes stampIn{0%{transform:scale(2.2) rotate(-14deg);opacity:0}60%{transform:scale(.92) rotate(5deg);opacity:1}100%{transform:scale(1) rotate(4deg)}}
+.donecard .stamp{animation:stampIn .55s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+.dstreak{display:inline-flex;align-items:center;gap:6px;margin:6px auto 2px;padding:6px 14px;border-radius:99px;background:var(--acc2);color:var(--acc);font:700 15px var(--round);animation:pop .5s .45s cubic-bezier(.2,1.2,.4,1) both}
+.dstreak .ic{width:18px;height:18px;color:#f2711c}
+/* danh sách từ: chữ Khải */
+.wrow .hz.kai{display:inline-flex;gap:3px;align-items:center;font-size:0;min-width:0}
+.wrow .hz.kai .tz{border-radius:7px}
+`; document.head.appendChild(st); })();
+
+// ---------- Hôm nay ----------
+function todayPolish() {
+  const app = $('#app'); if (!app || view !== 'today' || inSession()) return;
+  const kids = [...app.children];
+  // 1) ghi chú → chip gập
+  kids.filter(e => e.classList && e.classList.contains('note') && e.parentNode === app).forEach(n => {
+    const txt = n.innerText.replace(/\s+/g, ' ').trim();
+    const first = (txt.split(/[.:]/)[0] || txt).slice(0, 80);
+    const d = document.createElement('details'); d.className = 'nchip';
+    d.innerHTML = '<summary><span class="nd"></span><span class="nt">' + esc(first) + '</span><span class="nv">›</span></summary><div class="nb"></div>';
+    n.parentNode.insertBefore(d, n); d.querySelector('.nb').appendChild(n);
+  });
+  // 2) nút "Bắt đầu học" vào thẻ ngày
+  const hero = app.querySelector('.card.hero'), fc = app.querySelector('.card.flowc');
+  if (hero && fc) {
+    const fs = fc.querySelector('#fstart'), fb = fc.querySelector('#fbusy'), steps = fc.querySelector('.fsteps'), late = fc.querySelector('p');
+    const box = document.createElement('div'); box.className = 'hcta';
+    if (fs) { fs.textContent = fs.textContent.replace(/hôm nay · khoảng /, '· '); box.appendChild(fs); }
+    if (steps) { const d = document.createElement('details'); d.className = 'fsd'; d.innerHTML = '<summary>Xem ' + steps.children.length + ' bước của buổi học ›</summary>'; d.appendChild(steps); box.appendChild(d); }
+    if (fb) { fb.classList.remove('wide'); fb.classList.add('ghost'); const r = document.createElement('div'); r.className = 'hrow'; r.appendChild(fb); box.appendChild(r); }
+    if (late) { late.className = 'late'; late.removeAttribute('style'); box.appendChild(late); }
+    hero.appendChild(box); fc.remove();
+  }
+  // 3) lối tắt 2×2 thay thẻ Nghe thụ động + Phát âm & bộ thủ
+  const lp = app.querySelector('#lpCard'), pr = app.querySelector('#prCard');
+  if (lp || pr) {
+    const hid = document.createElement('div'); hid.style.display = 'none'; hid.id = 'qhid';
+    const flags = pr ? [...pr.querySelectorAll('.flag')].slice(0, 2).map(f => f.textContent).join(' · ') : '';
+    const rads = pr ? [...pr.querySelectorAll('[data-rg]')].slice(0, 3).map(b => b.dataset.rg).join(' ') : '';
+    const due = typeof radDueList === 'function' ? radDueList().length : 0;
+    const g = document.createElement('div'); g.className = 'qgrid';
+    const t = (id, ic0, b, s) => '<button class="qtile" data-q="' + id + '"><span class="qi">' + ic0 + '</span><div><b>' + b + '</b><span>' + esc(s) + '</span></div></button>';
+    g.innerHTML = t('lp', '听', 'Nghe thụ động', 'Hội thoại, bài đọc phát liên tục') + t('pa', '音', 'Phát âm', flags || 'Âm của từ hôm nay') +
+      t('bt', '部', due ? 'Ôn ' + due + ' bộ thủ' : 'Bộ thủ', rads ? 'Hôm nay: ' + rads : 'Bộ của chữ đã học') + t('dict', '查', 'Tra từ', 'Sổ tay, từ theo từng bài');
+    const anchor = app.querySelector('.card.tasks') || hero;
+    (anchor && anchor.nextSibling) ? app.insertBefore(g, anchor.nextSibling) : app.appendChild(g);
+    if (lp) hid.appendChild(lp); if (pr) hid.appendChild(pr); app.appendChild(hid);
+    g.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+      haptic(); const q = b.dataset.q;
+      if (q === 'lp') { const x = $('#lpGo'); if (x) x.click(); }
+      else if (q === 'pa') { const x = $('#prGo1'); if (x) x.click(); else { studyTab = 'pa'; go('study'); } }
+      else if (q === 'bt') { const x = $('#prGo2'); if (x) x.click(); else { studyTab = 'bt'; go('study'); } }
+      else { studyTab = 'list'; go('study'); }
+    });
+  }
+  // 4) Bám lớp chưa bật → gập lại, dời xuống cuối
+  const cls = app.querySelector('#clsCard');
+  if (cls && cls.querySelector('#clsOn')) {
+    const d = document.createElement('details'); d.className = 'card clsd';
+    d.innerHTML = '<summary><span>Bám lớp</span><small>chưa bật</small></summary>';
+    cls.querySelector('h2') && cls.querySelector('h2').remove();
+    d.appendChild(cls); const h = $('#qhid'); h ? app.insertBefore(d, h) : app.appendChild(d);
+  }
+}
+const _vToday3 = vToday;
+vToday = function () { _vToday3(); try { todayPolish(); } catch (e) { logErr('todayPolish ' + e); } };
+
+// ---------- tiêu đề lớn thu nhỏ khi cuộn ----------
+(() => {
+  let tk = false;
+  const upd = () => { tk = false; const t = $('#top'); if (t) t.classList.toggle('scrolled', window.scrollY > 24); };
+  window.addEventListener('scroll', () => { if (!tk) { tk = true; requestAnimationFrame(upd); } }, { passive: true });
+})();
+
+// ---------- chuyển màn ----------
+function vinAnim() { const a = $('#app'); if (!a) return; a.classList.remove('vin'); void a.offsetWidth; a.classList.add('vin'); clearTimeout(vinAnim.t); vinAnim.t = setTimeout(() => a.classList.remove('vin'), 600); }
+const _go3 = go;
+go = function (v, fn) { const pv = view; _go3(v, fn); if (pv !== v && !inSession()) vinAnim(); };
+const _bindSeg3 = bindSeg;
+bindSeg = function (id, fn) { _bindSeg3(id, k => { fn(k); if (id === 'sseg' && !inSession()) vinAnim(); }); };
+
+// ---------- tờ chi tiết: kéo xuống để đóng ----------
+(() => {
+  const sh = $('#sheet'); if (!sh) return;
+  const body = sh.querySelector('.body'); if (!body) return;
+  let y0 = 0, dy = 0, on = false, t0 = 0;
+  body.addEventListener('touchstart', e => {
+    if (e.target.closest('#rwb, #rwc, .wpbox, input, textarea, select, canvas')) return;
+    if (body.scrollTop > 2) return;
+    on = true; y0 = e.touches[0].clientY; dy = 0; t0 = Date.now();
+  }, { passive: true });
+  body.addEventListener('touchmove', e => {
+    if (!on) return; dy = e.touches[0].clientY - y0;
+    if (dy <= 0) { body.style.transform = ''; body.classList.remove('drag'); return; }
+    if (body.scrollTop > 2) { on = false; return; }
+    body.classList.add('drag'); body.style.transform = 'translateY(' + Math.round(dy * 0.9) + 'px)';
+  }, { passive: true });
+  body.addEventListener('touchend', () => {
+    if (!on) return; on = false; body.classList.remove('drag');
+    const fast = dy > 60 && Date.now() - t0 < 260;
+    if (dy > 120 || fast) {
+      body.classList.add('snap'); body.style.transform = 'translateY(110%)'; haptic();
+      setTimeout(() => { body.classList.remove('snap'); body.style.transform = ''; closeSheet(); }, 240);
+    } else if (dy > 0) {
+      body.classList.add('snap'); body.style.transform = '';
+      setTimeout(() => body.classList.remove('snap'), 300);
+    }
+  });
+})();
+
+// ---------- xong buổi học ----------
+const _flowDone3 = flowDone;
+flowDone = function () {
+  _flowDone3();
+  try {
+    const c = $('#app .card'); if (!c || !c.querySelector('.stamp')) return;
+    c.classList.add('donecard');
+    const n = streak();
+    if (n > 0) c.querySelector('h2').insertAdjacentHTML('afterend', '<div><span class="dstreak">' + ic('flame') + 'Chuỗi ' + n + ' ngày</span></div>');
+    // đếm số chạy lên
+    c.querySelectorAll('.parts b').forEach(b => {
+      const m = b.textContent.match(/^(\d+)(.*)$/); if (!m) return;
+      const end = +m[1], tail = m[2], t0 = performance.now(), dur = 700;
+      const step = now => { const k = Math.min(1, (now - t0) / dur), v = Math.round(end * (1 - Math.pow(1 - k, 3))); b.textContent = v + tail; if (k < 1) requestAnimationFrame(step); };
+      b.textContent = '0' + tail; requestAnimationFrame(step);
+    });
+    setTimeout(() => { try { hapticForce ? hapticForce() : haptic(); } catch (e) {} }, 300);
+  } catch (e) { logErr('flowDone3 ' + e); }
+};
+
+// ---------- danh sách từ: chữ Hán nét Khải ----------
+function kaiRows(root) {
+  (root || document).querySelectorAll('.wrow > .hz:not(.kai)').forEach(el => {
+    const w = el.textContent.trim(); if (!w || w.length > 4 || ![...w].every(c => SK[c])) return;
+    const sz = w.length > 2 ? 26 : 32;
+    el.classList.add('kai');
+    el.innerHTML = [...w].map(c => '<span class="tz" style="width:' + sz + 'px;height:' + sz + 'px;background-image:' + GRID_BG.replace(/"/g, '&quot;') + '">' + glyph(c, Math.round(sz * .92)) + '</span>').join('');
+  });
+}
+(() => {
+  const a = $('#app'); if (!a) return;
+  let pend = false;
+  new MutationObserver(() => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; try { kaiRows(a); } catch (e) {} }); }).observe(a, { childList: true, subtree: true });
+})();
+try { if (!inSession()) render(); } catch (e) {}
 
 </script>
 </body>
