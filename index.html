@@ -4177,8 +4177,9 @@ const PA_SRC = [
 
 // ---------- giao diện chung ----------
 (() => { const st = document.createElement('style'); st.textContent = `
-#sseg{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}#sseg::-webkit-scrollbar{display:none}
-#sseg button{flex:1 0 auto;white-space:nowrap;padding:8px 7px;font-size:14px;letter-spacing:-.01em}
+#sseg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}
+#sseg button{min-width:0;white-space:nowrap;padding:8px 0;font-size:13.5px;letter-spacing:-.015em;text-align:center}
+@media (max-width:370px){#sseg button{font-size:12.5px;letter-spacing:-.03em}}
 .rsheet{text-align:left}.rsheet h3{text-align:left}
 .prbox{text-align:left;box-shadow:none;border:1px solid var(--line);margin-top:12px}.prbox h3{text-align:left}
 .bk{display:inline-flex;align-items:center;gap:2px;padding:8px 12px 8px 8px}.bk svg{width:18px;height:18px}
@@ -4285,7 +4286,6 @@ vStudy = function () {
     const head = segHTML('sseg', studyTab, [['rev', 'Ôn tập'], ['les', 'Bài học'], ['list', 'Từ'], ['aud', 'Audio']]);
     if (studyTab === 'pa') vPron(head); else vRad(head);
     bindSeg('sseg', k => { studyTab = k; PQ = null; vStudy(); });
-    const on = document.querySelector('#sseg button.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
     return;
   }
   _vStudy2();
