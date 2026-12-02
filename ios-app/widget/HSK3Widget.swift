@@ -668,7 +668,7 @@ struct DayMedium: View {
                     Spacer(minLength: 0)
                     if let b = e.behind, b > 0 { Text("trễ \(b)").font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundColor(p.acc) }
                 }
-                ForEach(Array(e.words.prefix(4).enumerated()), id: \.offset) { k, c in
+                ForEach(Array(e.words.prefix(3).enumerated()), id: \.offset) { k, c in
                     HStack(spacing: 8) {
                         Text(c.w).font(.system(size: 18, weight: .medium)).foregroundColor(p.ink).lineLimit(1).minimumScaleFactor(0.6).frame(width: 52, alignment: .leading)
                         VStack(alignment: .leading, spacing: 0) {
@@ -676,12 +676,13 @@ struct DayMedium: View {
                             Text(c.vi).font(.system(size: 11)).foregroundColor(p.mute).lineLimit(1)
                         }
                     }
-                    .padding(.top, k == 0 ? 6 : 4)
+                    .padding(.top, k == 0 ? 5 : 3)
                 }
                 Spacer(minLength: 0)
-                Text("Bắt đầu học").font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundColor(p.onAcc)
-                    .frame(maxWidth: .infinity).padding(.vertical, 7)
-                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(p.acc))
+                HStack(spacing: 4) {
+                    Text(e.words.count > 3 ? "+\(e.words.count - 3) từ · " : "").font(.system(size: 11.5, weight: .medium)).foregroundColor(p.mute)
+                    Text("Chạm để bắt đầu học ›").font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundColor(p.acc)
+                }
             }
         }
         .widgetURL(todayURL)
@@ -807,7 +808,7 @@ struct RadHeader: View {
         HStack(spacing: 6) {
             Text("部").font(.system(size: 11, weight: .bold)).foregroundColor(p.onAcc)
                 .frame(width: 18, height: 18).background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(p.acc))
-            Text(e.fromToday ? "Bộ thủ chữ hôm nay" : "Bộ thủ của lớp").font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundColor(p.mute).lineLimit(1)
+            Text(e.fromToday ? "Bộ thủ hôm nay" : "Bộ thủ của lớp").font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundColor(p.mute).lineLimit(1)
             Spacer(minLength: 0)
         }
     }
