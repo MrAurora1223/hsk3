@@ -484,6 +484,72 @@ struct LargeView: View {
 
 // MARK: - Màn hình khoá
 
+// MARK: - Màn hình khoá: khung chung (nền mờ iOS + chữ Khải + 3 dòng chữ)
+
+/// chữ Hán nét Khải tô theo màu iOS đang dùng cho màn hình khoá
+struct LockGlyph: View {
+    let ch: String
+    let size: CGFloat
+    var body: some View {
+        if let st = Store.shared.strokes[ch] {
+            Canvas { ctx, sz in
+                let k = sz.width / 1024
+                for s in st { ctx.fill(svgPath(s, scale: k), with: .foreground) }
+            }
+            .frame(width: size, height: size)
+        } else {
+            Text(ch).font(.system(size: size * 0.8, weight: .medium)).frame(width: size, height: size)
+        }
+    }
+}
+
+/// ô chữ: 1 chữ thì có lưới 田字格 nhạt; 2–3 chữ thì xếp ngang
+struct LockTile: View {
+    let text: String
+    let h: CGFloat
+    var body: some View {
+        let chars = Array(text.prefix(3)).map(String.init)
+        let n = max(1, chars.count)
+        let cell: CGFloat = n == 1 ? h * 0.8 : (n == 2 ? h * 0.5 : h * 0.38)
+        let w: CGFloat = n == 1 ? h : CGFloat(n) * cell + 10
+        ZStack {
+            AccessoryWidgetBackground().clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+            if n == 1 {
+                Canvas { ctx, sz in
+                    var g = Path()
+                    g.move(to: CGPoint(x: sz.width / 2, y: 6)); g.addLine(to: CGPoint(x: sz.width / 2, y: sz.height - 6))
+                    g.move(to: CGPoint(x: 6, y: sz.height / 2)); g.addLine(to: CGPoint(x: sz.width - 6, y: sz.height / 2))
+                    ctx.stroke(g, with: .foreground, style: StrokeStyle(lineWidth: 0.6, dash: [2.5, 2.5]))
+                }
+                .opacity(0.28)
+            }
+            HStack(spacing: 0) { ForEach(Array(chars.enumerated()), id: \.offset) { LockGlyph(ch: $0.element, size: cell) } }
+        }
+        .frame(width: w, height: h)
+    }
+}
+
+/// bố cục chữ nhật dùng chung cho 3 widget
+struct LockCard<Tile: View>: View {
+    let tile: Tile
+    let caption: String
+    let main: String
+    let sub: String
+    let extra: String
+    var body: some View {
+        HStack(spacing: 8) {
+            tile
+            VStack(alignment: .leading, spacing: 1) {
+                Text(caption.uppercased()).font(.system(size: 10, weight: .bold, design: .rounded)).tracking(0.5).opacity(0.62).lineLimit(1).widgetAccentable()
+                Text(main).font(.system(size: 16, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(sub).font(.system(size: 12.5, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                if !extra.isEmpty { Text(extra).font(.system(size: 11.5, weight: .medium)).opacity(0.7).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
 struct CircularView: View {
     let e: Entry
     var body: some View {
@@ -506,16 +572,11 @@ struct RectView: View {
     let e: Entry
     var body: some View {
         let n = max(1, e.cards.count), i = e.index % n, c = e.cards[i]
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                Text(c.w).font(.system(size: 16, weight: .bold))
-                Text(c.py).font(.system(size: 14, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
-            }
-            Text(c.vi).font(.system(size: 13, weight: .medium)).lineLimit(1)
-            Text((c.lapses > 0 ? "Quên \(c.lapses) lần · " : "") + "\(i + 1)/\(n)").font(.system(size: 11)).opacity(0.7)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .widgetURL(wordURL(c.w))
+        LockCard(tile: LockTile(text: c.w, h: 54),
+                 caption: (e.real ? "Hay quên" : "Vừa học") + " · \(i + 1)/\(n)",
+                 main: c.py, sub: c.vi,
+                 extra: c.lapses > 0 ? "Quên \(c.lapses) lần" : c.hv)
+            .widgetURL(wordURL(c.w))
     }
 }
 
@@ -705,15 +766,24 @@ struct DayCircular: View {
 struct DayRect: View {
     let e: DayEntry
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Ngày \(e.day) · còn \(e.left) ngày").font(.system(size: 15, weight: .bold, design: .rounded))
-            Text("\(e.words.count) từ mới" + (e.due.map { " · \($0) thẻ ôn" } ?? "")).font(.system(size: 13, weight: .medium)).lineLimit(1)
-            Text(e.words.prefix(3).map { $0.w }.joined(separator: " ")).font(.system(size: 12)).opacity(0.75).lineLimit(1)
+        let tile = ZStack {
+            AccessoryWidgetBackground().clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+            VStack(spacing: -2) {
+                Text("\(e.left)").font(.system(size: 22, weight: .heavy, design: .rounded)).minimumScaleFactor(0.7).widgetAccentable()
+                Text("ngày thi").font(.system(size: 9, weight: .semibold, design: .rounded)).opacity(0.75)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .widgetURL(todayURL)
+        .frame(width: 54, height: 54)
+        LockCard(tile: tile,
+                 caption: "Hôm nay · Ngày \(e.day)",
+                 main: "\(e.words.count) từ mới",
+                 sub: [e.due.map { "\($0) thẻ ôn" }, e.streak.map { "chuỗi \($0)" }].compactMap { $0 }.joined(separator: " · ").ifEmpty("Chạm để bắt đầu học"),
+                 extra: e.words.prefix(3).map { $0.w }.joined(separator: " "))
+            .widgetURL(todayURL)
     }
 }
+
+extension String { func ifEmpty(_ d: String) -> String { isEmpty ? d : self } }
 
 struct DayView: View {
     @Environment(\.widgetFamily) var family
@@ -871,15 +941,28 @@ struct RadRect: View {
     let e: RadEntry
     var body: some View {
         if let r = e.r {
-            HStack(spacing: 8) {
-                Text(r.g).font(.system(size: 30, weight: .medium))
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(r.name).font(.system(size: 14, weight: .bold, design: .rounded)).lineLimit(1)
-                    Text(r.vi).font(.system(size: 12)).lineLimit(1)
-                    Text(e.seen.prefix(4).joined(separator: " ")).font(.system(size: 12)).opacity(0.75).lineLimit(1)
+            LockCard(tile: LockTile(text: r.g, h: 54),
+                     caption: r.kangxi > 0 ? "Bộ thủ · số \(r.kangxi)" : "Bộ phận chữ",
+                     main: r.name,
+                     sub: (r.py.isEmpty ? "" : r.py + " · ") + r.vi,
+                     extra: e.seen.isEmpty ? "" : "Trong: " + e.seen.prefix(4).joined(separator: " "))
+                .widgetURL(radURL(r.g))
+        }
+    }
+}
+
+struct RadCircular: View {
+    let e: RadEntry
+    var body: some View {
+        if let r = e.r {
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 0) {
+                    LockGlyph(ch: r.g, size: 38)
+                    Text(r.name.replacingOccurrences(of: "Bộ ", with: "")).font(.system(size: 9, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6).opacity(0.85).widgetAccentable()
                 }
+                .padding(.top, 2)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .widgetURL(radURL(r.g))
         }
     }
@@ -897,11 +980,12 @@ struct RadView: View {
                 switch family {
                 case .systemSmall: RadSmall(e: e, p: p)
                 case .accessoryRectangular: RadRect(e: e)
+                case .accessoryCircular: RadCircular(e: e)
                 default: RadMedium(e: e, p: p)
                 }
             }
         }
-        .containerBackground(for: .widget) { if family == .accessoryRectangular { Color.clear } else { p.card } }
+        .containerBackground(for: .widget) { if family == .accessoryRectangular || family == .accessoryCircular { Color.clear } else { p.card } }
     }
 }
 
@@ -911,7 +995,7 @@ struct RadicalWidget: Widget {
         StaticConfiguration(kind: kind, provider: RadProvider()) { e in RadView(e: e) }
             .configurationDisplayName("Bộ thủ")
             .description("Bộ thủ trong chữ hôm nay và 31 bộ của lớp, đổi mỗi 2 giờ.")
-            .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular])
     }
 }
 
