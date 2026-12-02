@@ -4,6 +4,7 @@
 // mất mạng thì dùng bản đã lưu lần trước; chưa có từ hay quên thì lấy các từ vừa học theo lịch (bắt đầu 30/11/2026).
 // Chữ Hán vẽ bằng nét Khải (dữ liệu nét giống trong app) trên ô 田字格.
 // Chạm: hsk3://word?w=<chữ> mở thẻ từ; hsk3://review?w=a,b,c ôn đúng các từ đó.
+// Chạm ô chữ Hán hoặc nút ‹ › → đổi từ ngay trên widget (StepIntent, không mở app).
 
 import WidgetKit
 import SwiftUI
@@ -108,6 +109,10 @@ enum Feed {
 
     /// file tóm tắt mới nhất (mất mạng thì bản đã lưu lần trước)
     static func summary() async -> [String: Any]? {
+        // vừa chạm ‹ › (trong 15 giây) → dùng bản đã lưu cho nhanh, không chờ mạng
+        let tapAt = UserDefaults.standard.double(forKey: Step.tapKey)
+        if Date().timeIntervalSince1970 - tapAt < 15, let d = UserDefaults.standard.data(forKey: cacheKey),
+           let old = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { return old }
         if let fresh = await fetch() {
             if let d = try? JSONSerialization.data(withJSONObject: fresh) { UserDefaults.standard.set(d, forKey: cacheKey) }
             return fresh
@@ -168,6 +173,64 @@ struct OffsetIntent: WidgetConfigurationIntent {
     var start: Int
 }
 
+// MARK: - Chạm để đổi từ (widget tương tác, iOS 17+)
+
+enum Step {
+    static let tapKey = "hsk3.tap.at"
+    static func key(_ kind: String) -> String { "hsk3.offset." + kind }
+    static func offset(_ kind: String) -> Int { UserDefaults.standard.integer(forKey: key(kind)) }
+    /// chỉ số vòng tròn, chịu được số âm
+    static func wrap(_ x: Int, _ n: Int) -> Int { let m = max(1, n); return ((x % m) + m) % m }
+}
+
+/// kind: "w" = từ hay quên, "r" = bộ thủ; step: +1 từ sau, -1 từ trước
+struct StepIntent: AppIntent {
+    static var title: LocalizedStringResource = "Đổi từ"
+    static var isDiscoverable: Bool = false
+    @Parameter(title: "Bước") var step: Int
+    @Parameter(title: "Loại") var kind: String
+    init() {}
+    init(step: Int, kind: String) { self.step = step; self.kind = kind }
+    func perform() async throws -> some IntentResult {
+        let d = UserDefaults.standard
+        d.set(Step.offset(kind) + step, forKey: Step.key(kind))
+        d.set(Date().timeIntervalSince1970, forKey: Step.tapKey)
+        return .result()   // WidgetKit tự vẽ lại widget sau khi chạy xong
+    }
+}
+
+/// nút tròn nhỏ ‹ hoặc ›
+struct StepButton: View {
+    let step: Int
+    let kind: String
+    let p: Pal
+    var size: CGFloat = 22
+    var body: some View {
+        Button(intent: StepIntent(step: step, kind: kind)) {
+            Image(systemName: step < 0 ? "chevron.left" : "chevron.right")
+                .font(.system(size: size * 0.45, weight: .bold)).foregroundColor(p.acc)
+                .frame(width: size, height: size).background(Circle().fill(p.acc2))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// ‹ 3/10 ›
+struct StepBar: View {
+    let i: Int
+    let n: Int
+    let kind: String
+    let p: Pal
+    var body: some View {
+        HStack(spacing: 6) {
+            StepButton(step: -1, kind: kind, p: p)
+            Text("\(i + 1)/\(n)").font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundColor(p.faint)
+                .monospacedDigit().frame(minWidth: 30)
+            StepButton(step: 1, kind: kind, p: p)
+        }
+    }
+}
+
 // MARK: - Timeline
 
 struct Entry: TimelineEntry {
@@ -185,7 +248,7 @@ struct Provider: AppIntentTimelineProvider {
     func snapshot(for configuration: OffsetIntent, in context: Context) async -> Entry {
         if context.isPreview { return placeholder(in: context) }
         let (cards, real) = await Feed.load()
-        return Entry(date: Date(), cards: cards, real: real, index: max(0, configuration.start - 1) % max(1, cards.count), updated: Date())
+        return Entry(date: Date(), cards: cards, real: real, index: Step.wrap(max(0, configuration.start - 1) + Step.offset("w"), cards.count), updated: Date())
     }
     func timeline(for configuration: OffsetIntent, in context: Context) async -> Timeline<Entry> {
         let (cards, real) = await Feed.load()
@@ -195,7 +258,7 @@ struct Provider: AppIntentTimelineProvider {
         var entries: [Entry] = []
         for k in 0..<9 {
             let d = Date(timeIntervalSince1970: TimeInterval(slot + k) * step)
-            let i = ((slot + k) + max(0, configuration.start - 1)) % count
+            let i = Step.wrap((slot + k) + max(0, configuration.start - 1) + Step.offset("w"), count)
             entries.append(Entry(date: k == 0 ? now : d, cards: cards, real: real, index: i, updated: now))
         }
         // làm mới dữ liệu sau khoảng 1 giờ (app cũng gọi làm mới ngay sau khi đồng bộ)
@@ -388,9 +451,9 @@ struct SmallView: View {
     var body: some View {
         let c = e.cards[e.index % max(1, e.cards.count)]
         VStack(alignment: .leading, spacing: 0) {
-            Header(real: e.real, p: p, trailing: "\(e.index % max(1, e.cards.count) + 1)/\(e.cards.count)")
+            HStack(spacing: 4) { Header(real: e.real, p: p); StepButton(step: 1, kind: "w", p: p) }
             Spacer(minLength: 6)
-            Tiles(word: c.w, size: tileSize(c.w, base: 46), p: p)
+            Button(intent: StepIntent(step: 1, kind: "w")) { Tiles(word: c.w, size: tileSize(c.w, base: 46), p: p) }.buttonStyle(.plain)
             Spacer(minLength: 6)
             pinyinText(c, p).font(.system(size: 16, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
             Text(c.vi).font(.system(size: 12.5, weight: .medium)).foregroundColor(p.mute).lineLimit(1).padding(.top, 1)
@@ -407,7 +470,7 @@ struct MediumView: View {
     var body: some View {
         let n = max(1, e.cards.count), i = e.index % n, c = e.cards[i]
         HStack(spacing: 14) {
-            Tiles(word: c.w, size: tileSize(c.w, base: 62), p: p)
+            Button(intent: StepIntent(step: 1, kind: "w")) { Tiles(word: c.w, size: tileSize(c.w, base: 62), p: p) }.buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 0) {
                 Header(real: e.real, p: p)
                 pinyinText(c, p).font(.system(size: 20, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 6)
@@ -418,11 +481,7 @@ struct MediumView: View {
                 HStack {
                     if c.lapses > 0 { Pill(text: "Quên \(c.lapses) lần", p: p) } else { Pill(text: c.lesson.isEmpty ? "Ôn lại" : c.lesson, p: p) }
                     Spacer(minLength: 0)
-                    HStack(spacing: 4) {
-                        ForEach(0..<min(n, 8), id: \.self) { k in
-                            Capsule().fill(k == i % 8 ? p.acc : p.line).frame(width: k == i % 8 ? 12 : 5, height: 5)
-                        }
-                    }
+                    StepBar(i: i, n: n, kind: "w", p: p)
                 }
             }
         }
@@ -439,7 +498,7 @@ struct LargeView: View {
         let n = max(1, e.cards.count), i = e.index % n, c = e.cards[i]
         let rest = (1...3).compactMap { k -> Card? in n > k ? e.cards[(i + k) % n] : nil }
         VStack(alignment: .leading, spacing: 0) {
-            Header(real: e.real, p: p, trailing: "\(e.cards.count) từ · " + e.updated.formatted(date: .omitted, time: .shortened))
+            HStack(spacing: 6) { Header(real: e.real, p: p); StepBar(i: i, n: n, kind: "w", p: p) }
             Link(destination: wordURL(c.w)) {
                 HStack(spacing: 14) {
                     Tiles(word: c.w, size: tileSize(c.w, base: 60), p: p)
@@ -494,7 +553,11 @@ struct LockGlyph: View {
         if let st = Store.shared.strokes[ch] {
             Canvas { ctx, sz in
                 let k = sz.width / 1024
-                for s in st { ctx.fill(svgPath(s, scale: k), with: .foreground) }
+                for s in st {
+                    let path = svgPath(s, scale: k)
+                    ctx.fill(path, with: .foreground)
+                    ctx.stroke(path, with: .foreground, lineWidth: max(0.5, sz.width / 90))   // nét đậm hơn cho dễ đọc
+                }
             }
             .frame(width: size, height: size)
         } else {
@@ -513,7 +576,8 @@ struct LockTile: View {
         let cell: CGFloat = n == 1 ? h * 0.8 : (n == 2 ? h * 0.5 : h * 0.38)
         let w: CGFloat = n == 1 ? h : CGFloat(n) * cell + 10
         ZStack {
-            AccessoryWidgetBackground().clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+            RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.primary.opacity(0.10))
+            RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.primary.opacity(0.55), lineWidth: 1.2)
             if n == 1 {
                 Canvas { ctx, sz in
                     var g = Path()
@@ -521,7 +585,7 @@ struct LockTile: View {
                     g.move(to: CGPoint(x: 6, y: sz.height / 2)); g.addLine(to: CGPoint(x: sz.width - 6, y: sz.height / 2))
                     ctx.stroke(g, with: .foreground, style: StrokeStyle(lineWidth: 0.6, dash: [2.5, 2.5]))
                 }
-                .opacity(0.28)
+                .opacity(0.35)
             }
             HStack(spacing: 0) { ForEach(Array(chars.enumerated()), id: \.offset) { LockGlyph(ch: $0.element, size: cell) } }
         }
@@ -572,10 +636,10 @@ struct RectView: View {
     let e: Entry
     var body: some View {
         let n = max(1, e.cards.count), i = e.index % n, c = e.cards[i]
-        LockCard(tile: LockTile(text: c.w, h: 54),
-                 caption: (e.real ? "Hay quên" : "Vừa học") + " · \(i + 1)/\(n)",
+        LockCard(tile: Button(intent: StepIntent(step: 1, kind: "w")) { LockTile(text: c.w, h: 54) }.buttonStyle(.plain),
+                 caption: e.real ? "Hay quên" : "Vừa học",
                  main: c.py, sub: c.vi,
-                 extra: c.lapses > 0 ? "Quên \(c.lapses) lần" : c.hv)
+                 extra: "\(i + 1)/\(n)" + (c.lapses > 0 ? " · quên \(c.lapses) lần" : (c.hv.isEmpty ? "" : " · " + c.hv)))
             .widgetURL(wordURL(c.w))
     }
 }
@@ -767,7 +831,8 @@ struct DayRect: View {
     let e: DayEntry
     var body: some View {
         let tile = ZStack {
-            AccessoryWidgetBackground().clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+            RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.primary.opacity(0.10))
+            RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.primary.opacity(0.55), lineWidth: 1.2)
             VStack(spacing: -2) {
                 Text("\(e.left)").font(.system(size: 22, weight: .heavy, design: .rounded)).minimumScaleFactor(0.7).widgetAccentable()
                 Text("ngày thi").font(.system(size: 9, weight: .semibold, design: .rounded)).opacity(0.75)
@@ -775,7 +840,7 @@ struct DayRect: View {
         }
         .frame(width: 54, height: 54)
         LockCard(tile: tile,
-                 caption: "Hôm nay · Ngày \(e.day)",
+                 caption: "Ngày \(e.day)",
                  main: "\(e.words.count) từ mới",
                  sub: [e.due.map { "\($0) thẻ ôn" }, e.streak.map { "chuỗi \($0)" }].compactMap { $0 }.joined(separator: " · ").ifEmpty("Chạm để bắt đầu học"),
                  extra: e.words.prefix(3).map { $0.w }.joined(separator: " "))
@@ -858,7 +923,7 @@ struct RadProvider: TimelineProvider {
         // trong ngày: xoay vòng các bộ của chữ hôm nay trước (2 giờ đổi 1 bộ)
         let pool = todayCount > 0 ? Array(list.prefix(max(todayCount, 3))) : list
         let slot = Int(d.timeIntervalSince1970 / 7200)
-        let i = (slot + n * 7) % pool.count
+        let i = Step.wrap(slot + n * 7 + Step.offset("r"), pool.count)
         let r = pool[i]
         let learned = Set(Store.shared.words.filter { $0.day <= n }.flatMap { $0.w.map(String.init) })
         let seen = r.chars.map(String.init).filter { learned.contains($0) && $0 != r.g }
@@ -874,12 +939,14 @@ func radURL(_ g: String) -> URL {
 struct RadHeader: View {
     let e: RadEntry
     let p: Pal
+    var next: Bool = false
     var body: some View {
         HStack(spacing: 6) {
             Text("部").font(.system(size: 11, weight: .bold)).foregroundColor(p.onAcc)
                 .frame(width: 18, height: 18).background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(p.acc))
             Text(e.fromToday ? "Bộ thủ hôm nay" : "Bộ thủ của lớp").font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundColor(p.mute).lineLimit(1)
             Spacer(minLength: 0)
+            if next { StepButton(step: 1, kind: "r", p: p) }
         }
     }
 }
@@ -890,10 +957,10 @@ struct RadSmall: View {
     var body: some View {
         if let r = e.r {
             VStack(alignment: .leading, spacing: 0) {
-                RadHeader(e: e, p: p)
+                RadHeader(e: e, p: p, next: true)
                 Spacer(minLength: 6)
                 HStack(spacing: 10) {
-                    GridTile(ch: r.g, size: 60, p: p)
+                    Button(intent: StepIntent(step: 1, kind: "r")) { GridTile(ch: r.g, size: 60, p: p) }.buttonStyle(.plain)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(e.seen.prefix(3).joined(separator: " ")).font(.system(size: 17, weight: .medium)).foregroundColor(p.ink).lineLimit(1)
                         if !r.py.isEmpty { Text(r.py).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundColor(p.tone(toneOf(r.py))) }
@@ -914,9 +981,9 @@ struct RadMedium: View {
     var body: some View {
         if let r = e.r {
             HStack(spacing: 14) {
-                GridTile(ch: r.g, size: 112, p: p)
+                Button(intent: StepIntent(step: 1, kind: "r")) { GridTile(ch: r.g, size: 112, p: p) }.buttonStyle(.plain)
                 VStack(alignment: .leading, spacing: 0) {
-                    RadHeader(e: e, p: p)
+                    RadHeader(e: e, p: p, next: true)
                     Text(r.name).font(.system(size: 20, weight: .bold, design: .rounded)).foregroundColor(p.ink).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 6)
                     HStack(spacing: 6) {
                         if !r.py.isEmpty { Text(r.py).font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundColor(p.tone(toneOf(r.py))) }
@@ -941,8 +1008,8 @@ struct RadRect: View {
     let e: RadEntry
     var body: some View {
         if let r = e.r {
-            LockCard(tile: LockTile(text: r.g, h: 54),
-                     caption: r.kangxi > 0 ? "Bộ thủ · số \(r.kangxi)" : "Bộ phận chữ",
+            LockCard(tile: Button(intent: StepIntent(step: 1, kind: "r")) { LockTile(text: r.g, h: 54) }.buttonStyle(.plain),
+                     caption: r.kangxi > 0 ? "Bộ số \(r.kangxi)" : "Bộ phận chữ",
                      main: r.name,
                      sub: (r.py.isEmpty ? "" : r.py + " · ") + r.vi,
                      extra: e.seen.isEmpty ? "" : "Trong: " + e.seen.prefix(4).joined(separator: " "))
@@ -994,7 +1061,7 @@ struct RadicalWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: RadProvider()) { e in RadView(e: e) }
             .configurationDisplayName("Bộ thủ")
-            .description("Bộ thủ trong chữ hôm nay và 31 bộ của lớp, đổi mỗi 2 giờ.")
+            .description("Bộ thủ trong chữ hôm nay và 31 bộ của lớp. Chạm ô chữ để đổi bộ; tự đổi mỗi 2 giờ.")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular])
     }
 }
@@ -1035,7 +1102,7 @@ struct WeakWordsWidget: Widget {
             EntryView(e: e)
         }
         .configurationDisplayName("Từ hay quên")
-        .description("Ôn chữ Hán, pinyin và nghĩa các từ m hay quên. Đổi từ mỗi 20 phút.")
+        .description("Ôn chữ Hán, pinyin và nghĩa các từ m hay quên. Chạm ô chữ để đổi từ; tự đổi mỗi 20 phút.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
