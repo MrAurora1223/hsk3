@@ -2,6 +2,7 @@ import Foundation
 import Capacitor
 import AVFoundation
 import MediaPlayer
+import WidgetKit
 
 /// Plugin đọc của app HSK 3 (Capacitor 8, iOS 15+).
 /// - say: đọc 1 câu (thẻ từ, câu ví dụ), trả về khi đọc xong.
@@ -19,7 +20,8 @@ public class HskAudioPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDel
         CAPPluginMethod(name: "pause", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "resume", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "setSleep", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "setSleep", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "reloadWidgets", returnType: CAPPluginReturnPromise)
     ]
 
     private struct Seg {
@@ -163,6 +165,12 @@ public class HskAudioPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDel
 
     @objc func stop(_ call: CAPPluginCall) {
         DispatchQueue.main.async { self.stopAll(notify: true, reason: "stop"); call.resolve() }
+    }
+
+    /// 2026.12.02b: app vừa đồng bộ xong → widget "Từ hay quên" tải lại ngay
+    @objc func reloadWidgets(_ call: CAPPluginCall) {
+        if #available(iOS 14.0, *) { WidgetCenter.shared.reloadAllTimelines() }
+        call.resolve()
     }
 
     @objc func setSleep(_ call: CAPPluginCall) {
