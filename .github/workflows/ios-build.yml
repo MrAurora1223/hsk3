@@ -16,7 +16,8 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    # máy Mac Intel (macos-15-intel) thường còn chỗ hơn máy Apple Silicon (macos-15) đang thiếu máy
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
