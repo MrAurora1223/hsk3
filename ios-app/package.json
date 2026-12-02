@@ -9,6 +9,7 @@
     "@capacitor/ios": "8.6.2",
     "@capacitor/local-notifications": "8.3.1",
     "hsk-audio": "file:./plugins/hsk-audio",
-    "@capacitor/haptics": "8.0.2"
+    "@capacitor/haptics": "8.0.2",
+    "@capacitor/app": "8.1.2"
   }
 }
