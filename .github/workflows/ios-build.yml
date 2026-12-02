@@ -1,6 +1,7 @@
 # Build app iOS (chưa ký) từ index.html trong repo này.
 # Chạy tự động khi upload index.html mới, hoặc bấm "Run workflow" ở tab Actions.
-# Kết quả: artifact "HSK3-ipa" (file HSK3.ipa) → cài lên iPhone bằng Sideloadly (Apple ID miễn phí, ký lại mỗi 7 ngày).
+# Kết quả: artifact "HSK3-ipa" gồm HSK3.ipa (có widget "Từ hay quên") và HSK3-khong-widget.ipa (dự phòng)
+# → cài lên iPhone bằng Sideloadly (Apple ID miễn phí, ký lại mỗi 7 ngày).
 name: Build app iOS
 
 on:
@@ -47,6 +48,10 @@ jobs:
           npx cap add ios
           npx cap sync ios
 
+      - name: Thêm widget "Từ hay quên" (WidgetKit)
+        working-directory: ios-app
+        run: python3 scripts/add_widget.py
+
       - name: Info.plist + icon
         working-directory: ios-app/ios/App
         run: |
@@ -56,6 +61,13 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" "$P"
           /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 'Ghi âm để luyện nói và chấm phát âm'" "$P" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'HSK 3'" "$P" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'HSK 3'" "$P"
+          # link hsk3://… để widget mở thẳng thẻ từ / bài ôn trong app
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$P" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" "$P"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" "$P"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLName string com.chung.hsk3" "$P"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$P"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string hsk3" "$P"
           # icon (sáng / tối / tô màu iOS 18) và màn hình mở app (sáng / tối) vẽ sẵn trong ios-app/resources
           rm -rf App/Assets.xcassets/AppIcon.appiconset App/Assets.xcassets/Splash.imageset
           cp -R ../../resources/AppIcon.appiconset App/Assets.xcassets/
@@ -74,15 +86,24 @@ jobs:
             -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tail -60
+            build > xb.log 2>&1 || { grep -E "error:|\*\* BUILD" xb.log | head -80; tail -40 xb.log; exit 1; }
+          grep -E "warning: .*HSK3Widget" xb.log | head -20 || true
+          tail -20 xb.log
           test -d build/Build/Products/Release-iphoneos/App.app
+          test -d build/Build/Products/Release-iphoneos/App.app/PlugIns/HSK3Widget.appex
+          ls -la build/Build/Products/Release-iphoneos/App.app/PlugIns/HSK3Widget.appex
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/
           zip -qry "$GITHUB_WORKSPACE/HSK3.ipa" Payload
-          ls -la "$GITHUB_WORKSPACE/HSK3.ipa"
+          # bản dự phòng không có widget
+          rm -rf Payload/App.app/PlugIns
+          zip -qry "$GITHUB_WORKSPACE/HSK3-khong-widget.ipa" Payload
+          ls -la "$GITHUB_WORKSPACE"/HSK3*.ipa
 
       - uses: actions/upload-artifact@v4
         with:
           name: HSK3-ipa
-          path: HSK3.ipa
+          path: |
+            HSK3.ipa
+            HSK3-khong-widget.ipa
           retention-days: 30
