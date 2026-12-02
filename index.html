@@ -566,7 +566,7 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
 // ---------- state ----------
 // S.c[order] = [box, dueN, lapses, introN, updatedMs]; S.d[N][device] = [seconds, newCount, reviewCount, correctCount]
 const LS_KEY = 'hsk3-giaotrinh-v1';
-const APPV = '2026.12.02a';
+const APPV = '2026.12.02b';
 let S = { c: {}, d: {}, w: {}, x: [], t: [], k: [], r: [], s: {}, e: {}, set: { rate: 0.8, pyFront: false, tone: true, modes: ['nghia','chu','nghe','viet'] } };
 let DEV = 'd' + Math.random().toString(36).slice(2, 8);
 try { const x = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (x && x.c) S = Object.assign(S, x); const dv = localStorage.getItem(LS_KEY + '-dev'); if (dv) DEV = dv; else localStorage.setItem(LS_KEY + '-dev', DEV); } catch (e) {}
@@ -4980,6 +4980,55 @@ summaryZ = function () {
   return z;
 };
 try { if (!inSession()) render(); } catch (e) {}
+
+// =====================================================================
+// 2026.12.02b: WIDGET iOS "Từ hay quên" — chỉ chạy trong app iOS.
+// Widget đọc 10 từ hay quên trong hsk3-summary.json (gist). Chạm widget mở app bằng:
+//   hsk3://word?w=<chữ>      → mở thẻ từ đó
+//   hsk3://review?w=a,b,c    → ôn đúng các từ đó
+// Sau mỗi lần đồng bộ xong, app gọi HskAudio.reloadWidgets() để widget lấy dữ liệu mới ngay.
+// =====================================================================
+(() => {
+  if (!window.__NAT) return;
+  const PL = (window.Capacitor && Capacitor.Plugins) || {};
+  const AppP = PL.App, HA = PL.HskAudio;
+  const findO = w => {
+    const xs = W.filter(x => x[5] === w); if (!xs.length) return null;
+    const x = xs.find(z => S.c[z[0]]) || xs.find(z => z[1] <= Math.max(N, 1)) || xs[0];
+    return x[0];
+  };
+  function widgetOpen(url) {
+    let u; try { u = new URL(url); } catch (e) { return; }
+    if (u.protocol !== 'hsk3:') return;
+    const kind = u.hostname || u.pathname.replace(/^\/+/, '');
+    const ws = (u.searchParams.get('w') || '').split(',').map(z => z.trim()).filter(Boolean);
+    if (kind === 'word' && ws[0]) {
+      const o = findO(ws[0]); if (o == null) return;
+      if (!inSession() && !PQ) { closeSheet(); go('today'); }
+      setTimeout(() => openWord(o), 120);
+      return;
+    }
+    if (kind === 'review') {
+      if (inSession() || PQ) return toast('Đang học dở, xong bài này rồi ôn từ widget');
+      const os = [...new Set(ws.map(findO).filter(o => o != null && S.c[o]))];
+      if (!os.length) { go('study'); return toast('Các từ này chưa có trong thẻ ôn'); }
+      closeSheet();
+      sess = { type: 'review', q: shuffle(os), i: 0, ok: 0, fail: {}, total: os.length, show: false };
+      view = 'study'; studyTab = 'rev'; render();
+    }
+  }
+  window.widgetOpen = widgetOpen;
+  try {
+    if (AppP && AppP.addListener) AppP.addListener('appUrlOpen', e => { try { widgetOpen(e && e.url); } catch (x) { logErr('widgetOpen ' + x); } });
+    if (AppP && AppP.getLaunchUrl) AppP.getLaunchUrl().then(r => { if (r && r.url) setTimeout(() => widgetOpen(r.url), 700); }).catch(() => {});
+  } catch (e) { logErr('appUrl ' + e); }
+  // làm mới widget: sau khi đồng bộ xong và khi rời app
+  let wt = null;
+  const reload = () => { clearTimeout(wt); wt = setTimeout(() => { try { HA && HA.reloadWidgets && HA.reloadWidgets().catch(() => {}); } catch (e) {} }, 1500); };
+  const _setSyncW = setSync;
+  setSync = function (t) { _setSyncW(t); if (/^Đã đồng bộ/.test(String(t || ''))) reload(); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') reload(); });
+})();
 
 </script>
 </body>
