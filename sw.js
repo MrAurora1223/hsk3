@@ -1,6 +1,6 @@
 // Service worker cho app HSK 3: chạy offline, tự cập nhật ngầm.
 const PREFIX = 'hsk3-app-';
-const V = PREFIX + '04f1cd80d6';
+const V = PREFIX + '0a9d465913';
 const FONTS = 'hsk-fonts';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
@@ -34,6 +34,9 @@ self.addEventListener('fetch', e => {
 
   // 23e: file .ics (nhắc học) đi thẳng lên mạng, không trả index.html thay cho nó, để iPhone mở được bảng "Thêm vào Lịch"
   if (u.pathname.endsWith('.ics')) return;
+
+  // 2026.12.02a: gói âm tiết pinyin-audio.bin (7,5 MB) không lưu vào cache của SW; app tự lưu 1 lần vào IndexedDB
+  if (u.pathname.endsWith('.bin')) return;
 
   // File của app: trả bản trong cache ngay (mở tức thì, chạy offline), đồng thời tải bản mới ngầm
   e.respondWith(caches.open(V).then(async c => {
