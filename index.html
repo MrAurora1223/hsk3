@@ -566,7 +566,7 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
 // ---------- state ----------
 // S.c[order] = [box, dueN, lapses, introN, updatedMs]; S.d[N][device] = [seconds, newCount, reviewCount, correctCount]
 const LS_KEY = 'hsk3-giaotrinh-v1';
-const APPV = '2026.12.02c';
+const APPV = '2026.12.03a';
 let S = { c: {}, d: {}, w: {}, x: [], t: [], k: [], r: [], s: {}, e: {}, set: { rate: 0.8, pyFront: false, tone: true, modes: ['nghia','chu','nghe','viet'] } };
 let DEV = 'd' + Math.random().toString(36).slice(2, 8);
 try { const x = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (x && x.c) S = Object.assign(S, x); const dv = localStorage.getItem(LS_KEY + '-dev'); if (dv) DEV = dv; else localStorage.setItem(LS_KEY + '-dev', DEV); } catch (e) {}
@@ -3628,13 +3628,18 @@ if (NAT) (() => {
   const HA = Capacitor.registerPlugin('HskAudio'), LN = Capacitor.registerPlugin('LocalNotifications');
   let VO = [], VF = null, VM = null, VI = null, owner = '';
   const pickVoices = () => {
-    const zh = VO.filter(v => /^zh[-_]CN/i.test(v.lang)), best = a => a.sort((x, y) => (y.quality || 0) - (x.quality || 0))[0] || null;
-    VF = best(zh.filter(v => v.gender === 'female')) || best(zh.filter(v => v.gender !== 'male')) || best(zh);
-    VM = best(zh.filter(v => v.gender === 'male' || /li-?mu|yu-?shu|male/i.test(v.name)));
+    // 2026.12.03a: bỏ giọng Quảng Đông; mặc định Tingting; S.set.nv = id giọng m chọn, 'sys' = theo Cài đặt iPhone
+    const yue = v => /yue|canton|zh[-_](HK|MO)|sin-?ji|aasing/i.test((v.id || '') + ' ' + (v.name || '') + ' ' + (v.lang || ''));
+    const zh = VO.filter(v => /^zh[-_]CN/i.test(v.lang) && !yue(v)), best = a => a.slice().sort((x, y) => (y.quality || 0) - (x.quality || 0))[0] || null;
+    const want = S.set.nv || '';
+    VF = want === 'sys' ? { id: 'sys', name: 'Theo Cài đặt iPhone' } : ((want && zh.find(v => v.id === want)) || best(zh.filter(v => /ting-?ting/i.test(v.name))) || best(zh.filter(v => v.gender === 'female')) || best(zh.filter(v => v.gender !== 'male')) || best(zh));
+    VM = best(zh.filter(v => v.id !== (VF && VF.id) && (v.gender === 'male' || /li-?mu/i.test(v.name))));
+    window.__natZh = () => zh.slice().sort((x, y) => (y.quality || 0) - (x.quality || 0) || x.name.localeCompare(y.name));
     VI = best(VO.filter(v => /^vi/i.test(v.lang)));
   };
   HA.voices().then(r => { VO = (r && r.voices) || []; pickVoices(); }).catch(() => {});
   window.__natVoices = () => ({ VF, VM, VI, n: VO.length });
+  window.__natPick = pickVoices;
   // ---- đọc 1 câu (thẻ từ, câu ví dụ, luyện đề) ----
   say = function (t) { owner = 'say'; try { HA.say({ text: String(t), lang: 'zh-CN', rate: rateNow(), pitch: 1, voice: VF ? VF.id : '' }).catch(() => {}); } catch (e) {} };
   lpViVoice = () => VI;
@@ -5244,6 +5249,50 @@ function kaiRows(root) {
   new MutationObserver(() => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; try { kaiRows(a); } catch (e) {} }); }).observe(a, { childList: true, subtree: true });
 })();
 try { if (!inSession()) render(); } catch (e) {}
+
+// =====================================================================
+// 2026.12.03a: App iOS — chọn giọng đọc tiếng Trung
+// - Mặc định Tingting (chất lượng cao nhất có trong máy); loại giọng Quảng Đông (Yue/Sinji/zh-HK).
+// - Tôi → Cài đặt → thẻ "App iOS": chọn giọng + Nghe thử; hoặc "Theo Cài đặt iPhone"
+//   (voice = 'sys' → native bật prefersAssistiveTechnologySettings: dùng giọng, tốc độ, cao độ
+//   chọn ở Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Trung → Mandarin).
+// =====================================================================
+(() => {
+  if (!window.__NAT || !window.__natPick) return;
+  const qn = q => ['', 'Enhanced', 'Premium'][Math.max(0, (q || 1) - 1)] || '';
+  const gn = g => g === 'male' ? 'nam' : g === 'female' ? 'nữ' : '';
+  const label = v => v.name + [qn(v.quality), gn(v.gender)].filter(Boolean).map(x => ' · ' + x).join('');
+  function voiceCard() {
+    const zh = (window.__natZh && window.__natZh()) || [], cur = S.set.nv || '';
+    const V = window.__natVoices();
+    const opts = '<option value=""' + (!cur ? ' selected' : '') + '>Tự chọn: Tingting</option>' +
+      '<option value="sys"' + (cur === 'sys' ? ' selected' : '') + '>Theo Cài đặt iPhone</option>' +
+      zh.map(v => '<option value="' + esc(v.id) + '"' + (cur === v.id ? ' selected' : '') + '>' + esc(label(v)) + '</option>').join('');
+    const now = cur === 'sys' ? 'Giọng, tốc độ, cao độ lấy theo Cài đặt iPhone → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Trung → Mandarin (tốc độ chậm/nhanh của app không áp dụng)'
+      : 'Đang đọc bằng <b>' + esc(V.VF ? label(V.VF) : 'giọng mặc định') + '</b>' + (V.VM ? ', giọng nam hội thoại: <b>' + esc(V.VM.name) + '</b>' : '');
+    return '<div class="card" id="nvCard"><h2>Giọng đọc tiếng Trung</h2>' +
+      '<select id="nvSel" style="width:100%;margin:2px 0 8px">' + opts + '</select>' +
+      '<div class="row"><button class="btn" id="nvTest">Nghe thử 你好，我是学生。</button></div>' +
+      '<p class="small mute" style="margin:8px 0 0">Mandarin chuẩn đại lục, đã bỏ giọng Quảng Đông. ' + now + '.' +
+      (zh.length ? '' : ' Máy chưa có giọng Mandarin: Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Trung → tải Tingting.') + '</p></div>';
+  }
+  const _vMe3 = vMe;
+  vMe = function () {
+    _vMe3(); if (meTab !== 'set' || inSession()) return;
+    // ô chọn giọng của bản web không điều khiển được giọng của app iOS → thay bằng lời nhắn
+    const vs = $('#vsel'); if (vs && vs.parentNode) vs.parentNode.innerHTML = 'App iOS chọn giọng ở thẻ <b>Giọng đọc tiếng Trung</b> bên dưới.';
+    const t = $('#test'); if (t) t.onclick = () => say('你好，我是学生。');
+    const ios = [...document.querySelectorAll('#app .card h2')].find(h => h.textContent === 'App iOS');
+    const at = ios ? ios.parentNode : null;
+    if (at) { // giọng đã có thẻ riêng → thẻ App iOS chỉ giữ câu về dữ liệu
+      const sm = at.querySelector('.small'); if (sm) { const k = sm.innerHTML.indexOf('Dữ liệu'); if (k > 0) sm.innerHTML = sm.innerHTML.slice(k); }
+      at.insertAdjacentHTML('beforebegin', voiceCard());
+    } else $('#app').insertAdjacentHTML('beforeend', voiceCard());
+    $('#nvSel').onchange = e => { S.set.nv = e.target.value; saveLocal(); window.__natPick(); render(); setTimeout(() => say('你好，我是学生。'), 150); };
+    $('#nvTest').onclick = () => say('你好，我是学生。');
+  };
+  try { if (view === 'me' && !inSession()) render(); } catch (e) {}
+})();
 
 </script>
 </body>
