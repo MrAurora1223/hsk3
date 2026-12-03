@@ -78,7 +78,10 @@ public class HskAudioPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDel
     private func makeUtt(_ text: String, _ lang: String, _ rate: Float, _ pitch: Float, _ voice: String, _ post: Double) -> AVSpeechUtterance {
         let u = AVSpeechUtterance(string: text)
         var v: AVSpeechSynthesisVoice? = nil
-        if !voice.isEmpty { v = AVSpeechSynthesisVoice(identifier: voice) }
+        if voice == "sys" {
+            // 2026.12.03a: "Theo Cài đặt iPhone" — dùng giọng/tốc độ/cao độ ở Trợ năng → Nội dung được đọc
+            if #available(iOS 14.0, *) { u.prefersAssistiveTechnologySettings = true }
+        } else if !voice.isEmpty { v = AVSpeechSynthesisVoice(identifier: voice) }
         u.voice = v ?? AVSpeechSynthesisVoice(language: lang)
         let r = AVSpeechUtteranceDefaultSpeechRate * rate
         u.rate = min(max(r, AVSpeechUtteranceMinimumSpeechRate), AVSpeechUtteranceMaximumSpeechRate)
