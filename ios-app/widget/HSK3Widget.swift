@@ -1,4 +1,5 @@
-// Widget "Từ hay quên" cho app HSK 3 (WidgetKit + SwiftUI, iOS 17+).
+// Widget cho app HSK 3 (WidgetKit + SwiftUI, iOS 17+): Từ vựng, Câu ví dụ, Hôm nay, Bộ thủ.
+// 2026.12.07: "Từ vựng" bỏ phần hay quên/số lần quên, lấy từ đã học theo lộ trình (offline) + câu ví dụ nhúng sẵn.
 // Màn hình chính: nhỏ / vừa / lớn. Màn hình khoá: vòng tròn, chữ nhật, một dòng.
 // Dữ liệu: 10 từ hay quên trong file tóm tắt mà app đẩy lên gist (hsk3-summary.json → weak);
 // mất mạng thì dùng bản đã lưu lần trước; chưa có từ hay quên thì lấy các từ vừa học theo lịch (bắt đầu 30/11/2026).
@@ -21,6 +22,14 @@ struct WordInfo {
     let book: Int
     let lesson: Int
     let day: Int        // ngày học trong lộ trình
+    var ex: Example? = nil
+}
+
+/// câu ví dụ: hz có từ đích trong 【】, py pinyin cả câu, vi nghĩa Việt
+struct Example: Hashable {
+    let hz: String
+    let py: String
+    let vi: String
 }
 
 final class Store {
@@ -37,13 +46,17 @@ final class Store {
         guard let url = Bundle.main.url(forResource: "widgetdata", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        let exs = obj["ex"] as? [Any] ?? []
         if let arr = obj["words"] as? [[Any]] {
-            for a in arr where a.count >= 8 {
-                let wi = WordInfo(w: a[0] as? String ?? "", py: a[1] as? String ?? "",
+            for (k, a) in arr.enumerated() where a.count >= 8 {
+                var wi = WordInfo(w: a[0] as? String ?? "", py: a[1] as? String ?? "",
                                   sy: (a[2] as? String ?? "").split(separator: "|").map(String.init),
                                   hv: a[3] as? String ?? "", vi: a[4] as? String ?? "",
                                   book: (a[5] as? NSNumber)?.intValue ?? 0, lesson: (a[6] as? NSNumber)?.intValue ?? 0,
                                   day: (a[7] as? NSNumber)?.intValue ?? 0)
+                if k < exs.count, let x = exs[k] as? [Any], x.count >= 3 {
+                    wi.ex = Example(hz: x[0] as? String ?? "", py: x[1] as? String ?? "", vi: x[2] as? String ?? "")
+                }
                 words.append(wi)
                 if byWord[wi.w] == nil { byWord[wi.w] = wi }
             }
@@ -91,6 +104,7 @@ struct Card: Hashable {
     let hv: String
     let lesson: String
     let lapses: Int
+    var ex: Example? = nil
 }
 
 func makeCard(w: String, py: String?, vi: String?, lapses: Int) -> Card {
@@ -98,7 +112,24 @@ func makeCard(w: String, py: String?, vi: String?, lapses: Int) -> Card {
     let p = (py?.isEmpty == false ? py! : info?.py) ?? ""
     let sy = info?.sy ?? p.split(separator: " ").map(String.init)
     let les = info.map { "HSK \($0.book) B\($0.lesson)" } ?? ""
-    return Card(w: w, py: p, sy: sy, vi: (vi?.isEmpty == false ? vi! : info?.vi) ?? "", hv: info?.hv ?? "", lesson: les, lapses: lapses)
+    return Card(w: w, py: p, sy: sy, vi: (vi?.isEmpty == false ? vi! : info?.vi) ?? "", hv: info?.hv ?? "", lesson: les, lapses: lapses, ex: info?.ex)
+}
+
+func makeCard(_ wi: WordInfo) -> Card {
+    Card(w: wi.w, py: wi.py, sy: wi.sy, vi: wi.vi, hv: wi.hv, lesson: "HSK \(wi.book) B\(wi.lesson)", lapses: 0, ex: wi.ex)
+}
+
+/// bộ sinh số giả ngẫu nhiên có hạt giống (để thứ tự trộn cố định trong ngày)
+struct SeededRNG: RandomNumberGenerator {
+    var state: UInt64
+    init(seed: UInt64) { state = seed &+ 0x9E3779B97F4A7C15 }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
 }
 
 // MARK: - Lấy dữ liệu từ gist
@@ -138,6 +169,20 @@ enum Feed {
     }
 
     /// chưa có từ hay quên: 10 từ học gần nhất theo lịch
+    /// Từ đã học theo lộ trình: từ mới hôm nay trước, rồi 2 ngày trước đó, rồi từ cũ trộn theo ngày
+    static func studyPool(_ n: Int) -> [Card] {
+        let all = Store.shared.words, today = max(1, n)
+        var seen = Set<String>()
+        func uniq(_ a: [WordInfo]) -> [WordInfo] { a.filter { seen.insert($0.w).inserted } }
+        var recent: [WordInfo] = []
+        for d in stride(from: today, through: max(1, today - 2), by: -1) { recent += uniq(all.filter { $0.day == d }) }
+        var older = uniq(all.filter { $0.day < today - 2 })
+        var rng = SeededRNG(seed: UInt64(today) &* 2654435761)
+        older.shuffle(using: &rng)
+        let list = recent + older
+        return (list.isEmpty ? Array(all.prefix(6)) : list).map { makeCard($0) }
+    }
+
     static func recent() -> [Card] {
         let n = max(1, Store.shared.dayN())
         let ws = Store.shared.words.filter { $0.day <= n }
@@ -167,7 +212,7 @@ enum Feed {
 // MARK: - Cấu hình: widget thứ mấy (để 2 widget nhỏ đặt cạnh nhau hiện 2 từ khác nhau)
 
 struct OffsetIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Từ hay quên"
+    static var title: LocalizedStringResource = "Từ vựng"
     static var description = IntentDescription("Chọn bắt đầu từ từ thứ mấy, để 2 widget cạnh nhau hiện 2 từ khác nhau.")
     @Parameter(title: "Bắt đầu từ từ thứ", default: 1)
     var start: Int
@@ -195,7 +240,8 @@ struct StepIntent: AppIntent {
         let d = UserDefaults.standard
         d.set(Step.offset(kind) + step, forKey: Step.key(kind))
         d.set(Date().timeIntervalSince1970, forKey: Step.tapKey)
-        return .result()   // WidgetKit tự vẽ lại widget sau khi chạy xong
+        WidgetCenter.shared.reloadAllTimelines()   // ô Từ vựng và ô Câu ví dụ đổi cùng lúc
+        return .result()
     }
 }
 
@@ -236,36 +282,49 @@ struct StepBar: View {
 struct Entry: TimelineEntry {
     let date: Date
     let cards: [Card]
-    let real: Bool      // true = từ hay quên, false = từ vừa học
     let index: Int      // từ đang hiện
-    let updated: Date
+    let day: Int        // Ngày N của lộ trình
+}
+
+/// Chỉ số từ: đầu ngày = từ mới đầu tiên của hôm nay, rồi cứ 20 phút sang từ sau; chạm ‹ › cộng/trừ thêm.
+func studyIndex(_ d: Date, start: Int, count: Int) -> Int {
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh") ?? .current
+    let tick = Int(d.timeIntervalSince(cal.startOfDay(for: d)) / (20 * 60))
+    return Step.wrap(tick + max(0, start - 1) + Step.offset("w"), count)
+}
+
+func studyEntries(start: Int) -> [Entry] {
+    let n = Store.shared.dayN()
+    let cards = Feed.studyPool(n)
+    let now = Date(), step: TimeInterval = 20 * 60
+    let slot = floor(now.timeIntervalSince1970 / step) * step
+    return (0..<9).map { k -> Entry in
+        let d = k == 0 ? now : Date(timeIntervalSince1970: slot + Double(k) * step)
+        return Entry(date: d, cards: cards, index: studyIndex(d, start: start, count: cards.count), day: n)
+    }
 }
 
 struct Provider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> Entry {
-        Entry(date: Date(), cards: sample(), real: true, index: 0, updated: Date())
+        Entry(date: Date(), cards: Feed.studyPool(8), index: 0, day: 8)
     }
     func snapshot(for configuration: OffsetIntent, in context: Context) async -> Entry {
         if context.isPreview { return placeholder(in: context) }
-        let (cards, real) = await Feed.load()
-        return Entry(date: Date(), cards: cards, real: real, index: Step.wrap(max(0, configuration.start - 1) + Step.offset("w"), cards.count), updated: Date())
+        return studyEntries(start: configuration.start)[0]
     }
     func timeline(for configuration: OffsetIntent, in context: Context) async -> Timeline<Entry> {
-        let (cards, real) = await Feed.load()
-        let now = Date(), step: TimeInterval = 20 * 60
-        let slot = Int(now.timeIntervalSince1970 / step)
-        let count = max(1, cards.count)
-        var entries: [Entry] = []
-        for k in 0..<9 {
-            let d = Date(timeIntervalSince1970: TimeInterval(slot + k) * step)
-            let i = Step.wrap((slot + k) + max(0, configuration.start - 1) + Step.offset("w"), count)
-            entries.append(Entry(date: k == 0 ? now : d, cards: cards, real: real, index: i, updated: now))
-        }
-        // làm mới dữ liệu sau khoảng 1 giờ (app cũng gọi làm mới ngay sau khi đồng bộ)
-        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(60 * 60)))
+        // không cần mạng: từ và câu ví dụ nhúng sẵn trong widgetdata.json
+        Timeline(entries: studyEntries(start: configuration.start), policy: .atEnd)
     }
-    func sample() -> [Card] {
-        ["学生", "老师", "不客气", "再见", "大家", "您"].enumerated().map { makeCard(w: $1, py: nil, vi: nil, lapses: max(1, 3 - $0 / 2)) }
+}
+
+struct SentProvider: TimelineProvider {
+    func placeholder(in context: Context) -> Entry { Entry(date: Date(), cards: Feed.studyPool(8), index: 0, day: 8) }
+    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
+        completion(context.isPreview ? placeholder(in: context) : studyEntries(start: 1)[0])
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+        completion(Timeline(entries: studyEntries(start: 1), policy: .atEnd))
     }
 }
 
@@ -443,6 +502,63 @@ func tileSize(_ w: String, base: CGFloat) -> CGFloat {
     switch w.count { case 1: return base * 1.1; case 2: return base; case 3: return base * 0.78; default: return base * 0.6 }
 }
 
+// MARK: - Phần chung cho widget Từ vựng / Câu ví dụ
+
+struct WHeader: View {
+    let icon: String
+    let title: String
+    let p: Pal
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(icon).font(.system(size: 11, weight: .bold)).foregroundColor(p.onAcc)
+                .frame(width: 18, height: 18).background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(p.acc))
+            Text(title).font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundColor(p.mute).lineLimit(1)
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// câu ví dụ: từ đích (trong 【】) tô đỏ đậm; màn hình khoá thì đậm + gạch chân
+func exText(_ s: String, p: Pal?, size: CGFloat, weight: Font.Weight = .medium) -> Text {
+    var out = Text("")
+    var rest = Substring(s)
+    while let a = rest.firstIndex(of: "【"), let b = rest[a...].firstIndex(of: "】") {
+        if a > rest.startIndex {
+            let t = Text(String(rest[rest.startIndex..<a])).font(.system(size: size, weight: weight))
+            out = out + (p.map { t.foregroundColor($0.ink) } ?? t)
+        }
+        let w = Text(String(rest[rest.index(after: a)..<b])).font(.system(size: size, weight: .bold))
+        out = out + (p.map { w.foregroundColor($0.acc) } ?? w.underline())
+        rest = rest[rest.index(after: b)...]
+    }
+    if !rest.isEmpty {
+        let t = Text(String(rest)).font(.system(size: size, weight: weight))
+        out = out + (p.map { t.foregroundColor($0.ink) } ?? t)
+    }
+    return out
+}
+
+/// khối câu ví dụ trên màn hình chính
+struct ExBlock: View {
+    let c: Card
+    let p: Pal
+    var size: CGFloat = 16
+    var lines: Int = 2
+    var body: some View {
+        if let x = c.ex {
+            VStack(alignment: .leading, spacing: 1) {
+                exText(x.hz, p: p, size: size).lineLimit(lines).minimumScaleFactor(0.75)
+                Text(x.py).font(.system(size: 11.5, weight: .medium, design: .rounded)).foregroundColor(p.faint).lineLimit(1).minimumScaleFactor(0.7)
+                Text(x.vi).font(.system(size: 12.5, weight: .medium)).foregroundColor(p.mute).lineLimit(2)
+            }
+        } else {
+            Text(c.hv.isEmpty ? " " : "Hán Việt: " + c.hv).font(.system(size: 12.5, weight: .medium)).foregroundColor(p.faint)
+        }
+    }
+}
+
+func lessonLine(_ c: Card) -> String { ([c.hv, c.lesson].filter { !$0.isEmpty }).joined(separator: " · ") }
+
 // MARK: - Nhỏ
 
 struct SmallView: View {
@@ -451,7 +567,7 @@ struct SmallView: View {
     var body: some View {
         let c = e.cards[e.index % max(1, e.cards.count)]
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 4) { Header(real: e.real, p: p); StepButton(step: 1, kind: "w", p: p) }
+            HStack(spacing: 4) { WHeader(icon: "词", title: "Ngày \(e.day)", p: p); StepButton(step: 1, kind: "w", p: p) }
             Spacer(minLength: 6)
             Button(intent: StepIntent(step: 1, kind: "w")) { Tiles(word: c.w, size: tileSize(c.w, base: 46), p: p) }.buttonStyle(.plain)
             Spacer(minLength: 6)
@@ -462,27 +578,26 @@ struct SmallView: View {
     }
 }
 
-// MARK: - Vừa
+// MARK: - Vừa: chữ + nghĩa + câu ví dụ
 
 struct MediumView: View {
     let e: Entry
     let p: Pal
     var body: some View {
         let n = max(1, e.cards.count), i = e.index % n, c = e.cards[i]
-        HStack(spacing: 14) {
-            Button(intent: StepIntent(step: 1, kind: "w")) { Tiles(word: c.w, size: tileSize(c.w, base: 62), p: p) }.buttonStyle(.plain)
+        HStack(alignment: .center, spacing: 14) {
+            Button(intent: StepIntent(step: 1, kind: "w")) { Tiles(word: c.w, size: tileSize(c.w, base: 56), p: p) }.buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 0) {
-                Header(real: e.real, p: p)
-                pinyinText(c, p).font(.system(size: 20, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 6)
-                Text(c.vi).font(.system(size: 14.5, weight: .medium)).foregroundColor(p.ink).lineLimit(2).padding(.top, 1)
-                Text(([c.hv.uppercased(), c.lesson].filter { !$0.isEmpty }).joined(separator: " · "))
-                    .font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundColor(p.faint).lineLimit(1).padding(.top, 3)
-                Spacer(minLength: 4)
-                HStack {
-                    if c.lapses > 0 { Pill(text: "Quên \(c.lapses) lần", p: p) } else { Pill(text: c.lesson.isEmpty ? "Ôn lại" : c.lesson, p: p) }
-                    Spacer(minLength: 0)
-                    StepBar(i: i, n: n, kind: "w", p: p)
+                HStack(spacing: 6) { WHeader(icon: "词", title: "Ngày \(e.day)", p: p); StepBar(i: i, n: n, kind: "w", p: p) }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    pinyinText(c, p).font(.system(size: 19, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1)
+                    Text(c.vi).font(.system(size: 14, weight: .medium)).foregroundColor(p.ink).lineLimit(1).minimumScaleFactor(0.8)
                 }
+                .padding(.top, 5)
+                Text(lessonLine(c).uppercased()).font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundColor(p.faint).lineLimit(1).padding(.top, 1)
+                Rectangle().fill(p.line).frame(height: 1).padding(.vertical, 6)
+                ExBlock(c: c, p: p, size: 15.5, lines: 1)
+                Spacer(minLength: 0)
             }
         }
         .widgetURL(wordURL(c.w))
@@ -498,21 +613,26 @@ struct LargeView: View {
         let n = max(1, e.cards.count), i = e.index % n, c = e.cards[i]
         let rest = (1...3).compactMap { k -> Card? in n > k ? e.cards[(i + k) % n] : nil }
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) { Header(real: e.real, p: p); StepBar(i: i, n: n, kind: "w", p: p) }
+            HStack(spacing: 6) { WHeader(icon: "词", title: "Từ vựng · Ngày \(e.day)", p: p); StepBar(i: i, n: n, kind: "w", p: p) }
             Link(destination: wordURL(c.w)) {
-                HStack(spacing: 14) {
-                    Tiles(word: c.w, size: tileSize(c.w, base: 60), p: p)
-                    VStack(alignment: .leading, spacing: 2) {
-                        pinyinText(c, p).font(.system(size: 20, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
-                        Text(c.vi).font(.system(size: 14.5, weight: .medium)).foregroundColor(p.ink).lineLimit(2)
-                        if c.lapses > 0 { Pill(text: "Quên \(c.lapses) lần", p: p).padding(.top, 4) }
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 14) {
+                        Tiles(word: c.w, size: tileSize(c.w, base: 58), p: p)
+                        VStack(alignment: .leading, spacing: 2) {
+                            pinyinText(c, p).font(.system(size: 20, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
+                            Text(c.vi).font(.system(size: 14.5, weight: .medium)).foregroundColor(p.ink).lineLimit(2)
+                            Text(lessonLine(c).uppercased()).font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundColor(p.faint).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
+                    .padding(.top, 10)
+                    Rectangle().fill(p.line).frame(height: 1).padding(.vertical, 8)
+                    ExBlock(c: c, p: p, size: 17, lines: 2)
                 }
-                .padding(.vertical, 10)
             }
-            Rectangle().fill(p.line).frame(height: 1)
-            ForEach(Array(rest.enumerated()), id: \.offset) { k, r in
+            Spacer(minLength: 8)
+            ForEach(Array(rest.enumerated()), id: \.offset) { _, r in
+                Rectangle().fill(p.line.opacity(0.6)).frame(height: 1)
                 Link(destination: wordURL(r.w)) {
                     HStack(spacing: 12) {
                         Text(r.w).font(.system(size: 21, weight: .medium)).foregroundColor(p.ink).frame(width: 66, alignment: .leading).lineLimit(1).minimumScaleFactor(0.6)
@@ -521,19 +641,13 @@ struct LargeView: View {
                             Text(r.vi).font(.system(size: 12)).foregroundColor(p.mute).lineLimit(1)
                         }
                         Spacer(minLength: 0)
-                        if r.lapses > 0 {
-                            Text("\(r.lapses)").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundColor(p.acc)
-                                .frame(minWidth: 22, minHeight: 22).background(Circle().fill(p.acc2))
-                        }
                     }
                     .padding(.vertical, 6)
                 }
-                if k < rest.count - 1 { Rectangle().fill(p.line.opacity(0.6)).frame(height: 1) }
             }
-            Spacer(minLength: 6)
-            Link(destination: reviewURL(e.cards.map { $0.w })) {
-                Text(e.real ? "Ôn \(e.cards.count) từ ngay" : "Ôn các từ vừa học")
-                    .font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundColor(p.onAcc)
+            Spacer(minLength: 8)
+            Link(destination: todayURL) {
+                Text("Ôn từ hôm nay").font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundColor(p.onAcc)
                     .frame(maxWidth: .infinity).padding(.vertical, 10)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(p.acc))
             }
@@ -614,33 +728,73 @@ struct LockCard<Tile: View>: View {
     }
 }
 
-struct CircularView: View {
-    let e: Entry
-    var body: some View {
-        let n = e.cards.filter { $0.lapses > 0 }.count
-        ZStack {
-            AccessoryWidgetBackground()
-            Circle().stroke(Color.primary.opacity(0.25), lineWidth: 5).padding(3)
-            Circle().trim(from: 0, to: CGFloat(min(n, 10)) / 10).stroke(Color.primary, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                .rotationEffect(.degrees(-90)).padding(3)
-            VStack(spacing: -1) {
-                Text(e.real ? "\(n)" : "\(e.cards.count)").font(.system(size: 20, weight: .bold, design: .rounded))
-                Text(e.real ? "quên" : "mới").font(.system(size: 9, weight: .semibold, design: .rounded)).opacity(0.8)
-            }
-        }
-        .widgetURL(reviewURL(e.cards.map { $0.w }))
-    }
-}
+// MARK: - Màn hình khoá: chữ trắng thoáng như hình mẫu, chạm = từ tiếp theo
 
+/// ô trái: từ · pinyin · nghĩa
 struct RectView: View {
     let e: Entry
     var body: some View {
-        let n = max(1, e.cards.count), i = e.index % n, c = e.cards[i]
-        LockCard(tile: Button(intent: StepIntent(step: 1, kind: "w")) { LockTile(text: c.w, h: 54) }.buttonStyle(.plain),
-                 caption: e.real ? "Hay quên" : "Vừa học",
-                 main: c.py, sub: c.vi,
-                 extra: "\(i + 1)/\(n)" + (c.lapses > 0 ? " · quên \(c.lapses) lần" : (c.hv.isEmpty ? "" : " · " + c.hv)))
-            .widgetURL(wordURL(c.w))
+        let c = e.cards[e.index % max(1, e.cards.count)]
+        Button(intent: StepIntent(step: 1, kind: "w")) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(c.w).font(.system(size: 24, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).widgetAccentable()
+                Text(c.py).font(.system(size: 14, weight: .semibold, design: .rounded)).opacity(0.85).lineLimit(1).minimumScaleFactor(0.7)
+                Text(c.vi).font(.system(size: 13.5, weight: .medium)).opacity(0.85).lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// ô phải: câu ví dụ (có pinyin nếu câu đủ 1 dòng) + nghĩa Việt
+struct SentRect: View {
+    let e: Entry
+    var body: some View {
+        let c = e.cards[e.index % max(1, e.cards.count)]
+        Button(intent: StepIntent(step: 1, kind: "w")) {
+            Group {
+                if let x = c.ex {
+                    ViewThatFits(in: .vertical) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            exText(x.hz, p: nil, size: 16, weight: .semibold).lineLimit(1).fixedSize(horizontal: false, vertical: true)
+                            Text(x.py).font(.system(size: 11.5, weight: .semibold, design: .rounded)).opacity(0.8).lineLimit(1)
+                            Text(x.vi).font(.system(size: 12.5, weight: .medium)).opacity(0.85).lineLimit(2)
+                        }
+                        VStack(alignment: .leading, spacing: 1) {
+                            exText(x.hz, p: nil, size: 15.5, weight: .semibold).lineLimit(2).minimumScaleFactor(0.8)
+                            Text(x.vi).font(.system(size: 12.5, weight: .medium)).opacity(0.85).lineLimit(2).minimumScaleFactor(0.85)
+                        }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(c.w).font(.system(size: 18, weight: .bold))
+                        Text(c.vi).font(.system(size: 12.5, weight: .medium)).opacity(0.85).lineLimit(2)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct CircularView: View {
+    let e: Entry
+    var body: some View {
+        let c = e.cards[e.index % max(1, e.cards.count)]
+        Button(intent: StepIntent(step: 1, kind: "w")) {
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 0) {
+                    if c.w.count == 1 { LockGlyph(ch: c.w, size: 36) }
+                    else { Text(c.w).font(.system(size: c.w.count == 2 ? 19 : 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6) }
+                    Text(c.py).font(.system(size: 9.5, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6).opacity(0.85)
+                }
+                .padding(.horizontal, 6)
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -649,6 +803,45 @@ struct InlineView: View {
     var body: some View {
         let c = e.cards[e.index % max(1, e.cards.count)]
         Text("\(c.w) \(c.py) · \(c.vi)").widgetURL(wordURL(c.w))
+    }
+}
+
+// MARK: - Widget "Câu ví dụ" (màn hình chính)
+
+struct SentSmall: View {
+    let e: Entry
+    let p: Pal
+    var body: some View {
+        let c = e.cards[e.index % max(1, e.cards.count)]
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) { WHeader(icon: "句", title: "Câu ví dụ", p: p); StepButton(step: 1, kind: "w", p: p) }
+            Spacer(minLength: 4)
+            ExBlock(c: c, p: p, size: 17, lines: 3)
+        }
+        .widgetURL(wordURL(c.w))
+    }
+}
+
+struct SentMedium: View {
+    let e: Entry
+    let p: Pal
+    var body: some View {
+        let n = max(1, e.cards.count), i = e.index % n, c = e.cards[i]
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) { WHeader(icon: "句", title: "Câu ví dụ · Ngày \(e.day)", p: p); StepBar(i: i, n: n, kind: "w", p: p) }
+            Spacer(minLength: 4)
+            ExBlock(c: c, p: p, size: 20, lines: 2)
+            Spacer(minLength: 4)
+            HStack(spacing: 8) {
+                Text(c.w).font(.system(size: 15, weight: .semibold)).foregroundColor(p.acc)
+                pinyinText(c, p).font(.system(size: 13, weight: .semibold, design: .rounded)).lineLimit(1)
+                Text(c.vi).font(.system(size: 12.5, weight: .medium)).foregroundColor(p.mute).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(p.acc2.opacity(0.7)))
+        }
+        .widgetURL(wordURL(c.w))
     }
 }
 
@@ -1076,7 +1269,7 @@ struct EntryView: View {
         let p = Pal(dark: scheme == .dark)
         Group {
             if e.cards.isEmpty {
-                Text("Mở app HSK 3 để đồng bộ").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundColor(p.mute)
+                Text("Mở app HSK 3").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundColor(p.mute)
             } else {
                 switch family {
                 case .systemSmall: SmallView(e: e, p: p)
@@ -1095,15 +1288,47 @@ struct EntryView: View {
     }
 }
 
+struct SentView: View {
+    @Environment(\.widgetFamily) var family
+    @Environment(\.colorScheme) var scheme
+    let e: Entry
+    var body: some View {
+        let p = Pal(dark: scheme == .dark)
+        Group {
+            if e.cards.isEmpty {
+                Text("Mở app HSK 3").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundColor(p.mute)
+            } else {
+                switch family {
+                case .systemSmall: SentSmall(e: e, p: p)
+                case .accessoryRectangular: SentRect(e: e)
+                default: SentMedium(e: e, p: p)
+                }
+            }
+        }
+        .containerBackground(for: .widget) { if family == .accessoryRectangular { Color.clear } else { p.card } }
+    }
+}
+
+// kind giữ "HSK3WeakWords" để widget m đã đặt không bị mất
 struct WeakWordsWidget: Widget {
     let kind = "HSK3WeakWords"
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: kind, intent: OffsetIntent.self, provider: Provider()) { e in
             EntryView(e: e)
         }
-        .configurationDisplayName("Từ hay quên")
-        .description("Ôn chữ Hán, pinyin và nghĩa các từ m hay quên. Chạm ô chữ để đổi từ; tự đổi mỗi 20 phút.")
+        .configurationDisplayName("Từ vựng")
+        .description("Từ đã học theo lộ trình (từ mới hôm nay trước) kèm câu ví dụ. Chạm để đổi từ.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+struct SentenceWidget: Widget {
+    let kind = "HSK3Sentence"
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: SentProvider()) { e in SentView(e: e) }
+            .configurationDisplayName("Câu ví dụ")
+            .description("Câu ví dụ của từ đang học, có pinyin và nghĩa. Đặt cạnh widget Từ vựng trên màn hình khoá; chạm để đổi từ.")
+            .supportedFamilies([.accessoryRectangular, .systemSmall, .systemMedium])
     }
 }
 
@@ -1111,6 +1336,7 @@ struct WeakWordsWidget: Widget {
 struct HSK3WidgetBundle: WidgetBundle {
     var body: some Widget {
         WeakWordsWidget()
+        SentenceWidget()
         TodayWidget()
         RadicalWidget()
     }
