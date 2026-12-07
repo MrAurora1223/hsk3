@@ -566,7 +566,7 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
 // ---------- state ----------
 // S.c[order] = [box, dueN, lapses, introN, updatedMs]; S.d[N][device] = [seconds, newCount, reviewCount, correctCount]
 const LS_KEY = 'hsk3-giaotrinh-v1';
-const APPV = '2026.12.03a';
+const APPV = '2026.12.07a';
 let S = { c: {}, d: {}, w: {}, x: [], t: [], k: [], r: [], s: {}, e: {}, set: { rate: 0.8, pyFront: false, tone: true, modes: ['nghia','chu','nghe','viet'] } };
 let DEV = 'd' + Math.random().toString(36).slice(2, 8);
 try { const x = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (x && x.c) S = Object.assign(S, x); const dv = localStorage.getItem(LS_KEY + '-dev'); if (dv) DEV = dv; else localStorage.setItem(LS_KEY + '-dev', DEV); } catch (e) {}
@@ -5292,6 +5292,157 @@ try { if (!inSession()) render(); } catch (e) {}
     $('#nvTest').onclick = () => say('你好，我是学生。');
   };
   try { if (view === 'me' && !inSession()) render(); } catch (e) {}
+})();
+
+// =====================================================================
+// 2026.12.07a: SHADOWING CÂU (Phát âm → Shadowing)
+// - Tab "Câu": hội thoại sách, hội thoại luyện, bài đọc của các bài đã học (mới nhất trước).
+//   Nghe từng câu (chỉnh tốc độ) → ghi âm đọc theo → nghe lại / nghe mẫu rồi tới giọng m.
+//   Có "Ẩn chữ" để nhại thuần bằng tai, "Nghĩa" để hiện tiếng Việt. Safari có thêm máy chấm chữ.
+// - Tab "Âm tiết": màn "Nhại & so đường thanh" cũ giữ nguyên.
+// =====================================================================
+(() => {
+  const css = document.createElement('style');
+  css.textContent =
+    '.shz{font-size:27px;line-height:1.45;margin:4px 0 2px;word-break:break-all}' +
+    '.shz.blur{filter:blur(9px);opacity:.55;user-select:none}' +
+    '.shpy{font:600 15px var(--round);min-height:20px}.shpy.blur{filter:blur(6px);opacity:.5}' +
+    '.shvi{color:var(--mute);font-size:14px;margin-top:4px}' +
+    '.shtop{display:flex;align-items:center;gap:8px;font:600 12.5px var(--round);color:var(--mute)}' +
+    '.shtop .who{min-width:24px;height:24px;border-radius:8px;background:var(--acc2);color:var(--acc);display:inline-flex;align-items:center;justify-content:center;font-weight:800}' +
+    '.shctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;justify-items:center;margin:14px 0 4px}' +
+    '.shnav{border:0;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink);width:44px;height:44px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;transition:transform .12s}' +
+    '.shnav:active{transform:scale(.92)}.shnav:disabled{opacity:.35}.shnav svg{width:20px;height:20px}' +
+    '.shctl .mic{width:72px;height:72px}.shctl .mic .dot{width:28px;height:28px}' +
+    '.shres{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}' +
+    '.shopt{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}.shopt .chip{padding:7px 0;font-size:13.5px;text-align:center;white-space:nowrap}' +
+    '.shl{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:0;background:none;padding:9px 2px;border-top:1px solid var(--line);color:var(--ink)}' +
+    '.shl:first-of-type{border-top:0}.shl .n{flex:none;width:22px;height:22px;border-radius:99px;font:700 11px var(--round);display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--mute);margin-top:2px}' +
+    '.shl.done .n{background:var(--okbg);color:var(--ok)}.shl.cur .n{background:var(--acc);color:#fff}' +
+    '.shl .t{font-size:17px;line-height:1.35}.shl .v{font-size:12.5px;color:var(--mute)}';
+  document.head.appendChild(css);
+
+  const SH = () => { S.set.shd = S.set.shd || { item: '', line: 0, speed: 0.8, hide: false, vi: true, done: {} }; return S.set.shd; };
+  let shTab = 'cau', shMe = null, shRecObj = null, shChunks = null, shBusy = false, shTimer = null;
+  const ARR = d => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const PREV = ARR('M14.5 5.5 8 12l6.5 6.5'), NEXT = ARR('M9.5 5.5 16 12l-6.5 6.5');
+
+  // ---- nguồn câu: các bài đã mở, bài mới nhất lên đầu ----
+  function shItems() {
+    const now = lesIdx(lesNow()), out = [];
+    LKEYS.filter(k => lesIdx(k) <= now).reverse().forEach(k => {
+      CONTENT.d.filter(d => d[0] === k).forEach((d, j) => out.push({ id: 'd:' + k + ':' + j, title: lpLs(k) + ' · Hội thoại sách ' + (j + 1), lines: d[2].map(l => ({ s: l[0], t: l[1], vi: l[2] })) }));
+      LD.filter(d => d[0] === k).forEach((d, j) => out.push({ id: 'l:' + k + ':' + j, title: lpLs(k) + ' · ' + d[1], lines: d[2].map(l => ({ s: l[0], t: l[1], vi: l[2] })) }));
+      CONTENT.r.filter(r => r[0] === k).forEach((r, j) => out.push({ id: 'r:' + k + ':' + j, title: lpLs(k) + ' · Bài đọc · ' + r[1], lines: r[2].map((t, i) => ({ s: 'N', t, vi: r[3][i] || '' })) }));
+    });
+    return out;
+  }
+  const lineText = l => sText([l.t]), linePy = l => sPy([l.t]), lineHan = l => sHan([l.t]);
+  const estSec = (l, sp) => Math.max(2.5, [...normZh(lineText(l))].length * 0.36 / (sp || 0.8) + 1.4);
+
+  function shStopRec() { clearTimeout(shTimer); if (shRecObj) { const r = shRecObj; shRecObj = null; finishRecorder(r, shChunks || []).catch(() => {}); } }
+
+  function shCau(head) {
+    const o = SH(), items = shItems();
+    if (!items.length) { $('#app').innerHTML = head + subHead('Shadowing', 'paBack') + tabs() + '<div class="card"><p class="small mute">Chưa có bài khoá nào mở.</p></div>'; paBack(); bindTabs(); return; }
+    let it = items.find(x => x.id === o.item) || items[0];
+    if (it.id !== o.item) { o.item = it.id; o.line = 0; }
+    const n = it.lines.length; o.line = Math.min(Math.max(0, o.line | 0), n - 1);
+    const l = it.lines[o.line], done = o.done[it.id] || [], nd = done.length;
+    const who = l.s === 'M' ? 'A' : l.s === 'F' ? 'B' : '';
+    let h = head + subHead('Shadowing', 'paBack') + tabs() +
+      '<div class="card"><select id="shSel" style="width:100%">' + items.map(x => '<option value="' + esc(x.id) + '"' + (x.id === it.id ? ' selected' : '') + '>' + esc(x.title) + ' (' + x.lines.length + ' câu)</option>').join('') + '</select>' +
+      '<div class="shopt">' + [0.6, 0.8, 1].map(v => '<button class="chip' + (o.speed === v ? ' on' : '') + '" data-shsp="' + v + '">' + (v === 1 ? '1.0×' : v + '×') + '</button>').join('') +
+      '<button class="chip' + (o.hide ? ' on' : '') + '" id="shHide">Ẩn chữ</button><button class="chip' + (o.vi ? ' on' : '') + '" id="shVi">Nghĩa</button></div></div>' +
+      '<div class="card"><div class="shtop">' + (who ? '<span class="who">' + who + '</span>' : '') + '<span>Câu ' + (o.line + 1) + '/' + n + '</span><span style="flex:1"></span><span>' + nd + '/' + n + ' đã nhại</span></div>' +
+      '<div class="prog" style="margin:8px 0 6px"><i style="width:' + Math.round(100 * nd / n) + '%"></i></div>' +
+      '<div class="shz hz' + (o.hide ? ' blur' : '') + '" id="shZ">' + lineHan(l) + '</div>' +
+      '<div class="shpy' + (o.hide ? ' blur' : '') + '">' + linePy(l) + '</div>' +
+      (o.vi ? '<div class="shvi">' + esc(l.vi) + '</div>' : '') +
+      '<div class="shctl"><button class="shnav" id="shPrev" aria-label="Câu trước"' + (o.line ? '' : ' disabled') + '>' + PREV + '</button>' +
+      '<button class="spk" id="shPlay" aria-label="Nghe câu" style="width:56px;height:56px">' + SPK + '</button>' +
+      '<button class="mic" id="shMic" aria-label="Ghi âm đọc theo"><span class="dot"></span></button>' +
+      '<button class="shnav" id="shNext" aria-label="Câu sau"' + (o.line < n - 1 ? '' : ' disabled') + '>' + NEXT + '</button></div>' +
+      '<div id="shMsg" class="small mute" style="text-align:center;min-height:20px">' + (canRec() ? 'Nghe mẫu → bấm micro đọc theo → nghe lại' : 'Máy này không ghi âm được; vẫn nghe và đọc to theo') + '</div>' +
+      '<div class="shres hide" id="shRes"><button class="btn small" id="shMeB">Nghe giọng m</button><button class="btn small" id="shAB">Mẫu → giọng m</button>' +
+      (SRec && !window.__NAT ? '<button class="btn small" id="shScore" style="grid-column:1/-1">Máy chấm câu này</button>' : '') + '</div><div id="shScoreR"></div></div>' +
+      '<div class="card"><div class="row" style="margin-bottom:6px"><h2 style="margin:0;flex:1">Cả bài</h2><button class="btn small" id="shAll">Nghe cả bài</button></div>' +
+      it.lines.map((z, i) => '<button class="shl' + (i === o.line ? ' cur' : done.includes(i) ? ' done' : '') + '" data-shl="' + i + '"><span class="n">' + (done.includes(i) && i !== o.line ? '✓' : i + 1) + '</span><span><span class="t hz">' + esc(lineText(z)) + '</span>' + (o.vi ? '<span class="v" style="display:block">' + esc(z.vi) + '</span>' : '') + '</span></button>').join('') + '</div>';
+    $('#app').innerHTML = h; paBack(); bindTabs();
+    const re = () => { shStopRec(); saveLocal(); vStudy(); };
+    const go = i => { o.line = i; shMe = null; re(); setTimeout(() => sayRate(lineText(it.lines[o.line]), o.speed), 120); };
+    $('#shSel').onchange = e => { o.item = e.target.value; o.line = 0; shMe = null; re(); };
+    document.querySelectorAll('[data-shsp]').forEach(b => b.onclick = () => { o.speed = +b.dataset.shsp; re(); });
+    $('#shHide').onclick = () => { o.hide = !o.hide; re(); };
+    $('#shVi').onclick = () => { o.vi = !o.vi; re(); };
+    $('#shZ').onclick = () => { if (o.hide) { $('#shZ').classList.toggle('blur'); const p = document.querySelector('.shpy'); if (p) p.classList.toggle('blur'); } };
+    $('#shPlay').onclick = () => sayRate(lineText(l), o.speed);
+    $('#shPrev').onclick = () => go(o.line - 1);
+    $('#shNext').onclick = () => go(o.line + 1);
+    document.querySelectorAll('[data-shl]').forEach(b => b.onclick = () => go(+b.dataset.shl));
+    $('#shAll').onclick = () => {
+      if (it.lines.some(z => z.s === 'M' || z.s === 'F')) sayDlg(it.lines.map(z => [z.s === 'N' ? 'F' : z.s, z.t]));
+      else sayRate(it.lines.map(lineText).join(''), o.speed);
+    };
+    const msg = t => { const m = $('#shMsg'); if (m) m.innerHTML = t; };
+    const showRes = () => {
+      const r = $('#shRes'); if (!r || !shMe) return; r.classList.remove('hide');
+      $('#shMeB').onclick = () => { const a = new Audio(shMe); a.play().catch(() => {}); };
+      $('#shAB').onclick = () => { sayRate(lineText(l), o.speed); setTimeout(() => { const a = new Audio(shMe); a.play().catch(() => {}); }, (estSec(l, o.speed) - 0.9) * 1000); };
+    };
+    if (shMe) showRes();
+    const sc = $('#shScore');
+    if (sc) sc.onclick = async () => {
+      sc.disabled = true; sc.textContent = 'Đang nghe… đọc câu đi'; const box = $('#shScoreR');
+      try {
+        const heard = await recognize(Math.min(15, Math.ceil(estSec(l, 1) + 3)), t => { box.innerHTML = '<div class="small mute">Máy nghe: ' + esc(t) + '</div>'; });
+        const tg = normZh(lineText(l)), hit = matchChars(tg, normZh(heard)), s2 = tg.length ? Math.round(100 * hit.filter(Boolean).length / tg.length) : 0;
+        box.innerHTML = '<div class="pchars hz">' + [...tg].map((c, i) => '<span class="' + (hit[i] ? 'ph' : 'pm') + '">' + c + '</span>').join('') + '</div><div class="pverd ' + (s2 >= 85 ? 'y' : s2 >= 60 ? 'm' : 'n') + '">' + s2 + '% · ' + (s2 >= 85 ? 'rất tốt' : s2 >= 60 ? 'khá, đọc lại các chữ đỏ' : 'nghe mẫu chậm rồi đọc lại') + '</div>';
+        paRec('shdw', s2 >= 85, 'Shadowing câu');
+      } catch (e) { box.innerHTML = '<div class="small mute">' + esc(recErrText(e)) + '</div>'; }
+      sc.disabled = false; sc.textContent = 'Chấm lại';
+    };
+    const mic = $('#shMic');
+    if (!canRec()) { mic.disabled = true; return; }
+    const stop = async () => {
+      if (!shRecObj || shBusy) return; shBusy = true; clearTimeout(shTimer);
+      const r = shRecObj; shRecObj = null; mic.classList.remove('on'); msg('Đang lưu…');
+      let out; try { out = await finishRecorder(r, shChunks); } catch (e) { out = {}; }
+      shBusy = false;
+      if (!out || !out.blob) return msg('Không thu được tiếng. Thử lại, hoặc chạy Kiểm tra máy trong Cài đặt.');
+      if (shMe) URL.revokeObjectURL(shMe); shMe = URL.createObjectURL(out.blob);
+      const d = o.done[it.id] = o.done[it.id] || []; if (!d.includes(o.line)) d.push(o.line);
+      paRec('shdw', true, 'Shadowing câu'); saveLocal();
+      msg(o.line < n - 1 ? 'Đã ghi. Nghe lại so với mẫu, rồi sang câu sau ›' : 'Đã ghi câu cuối. Bấm "Nghe cả bài" để nghe lại toàn bộ.');
+      showRes();
+      const bar = document.querySelector('.card .prog i'); if (bar) bar.style.width = Math.round(100 * d.length / n) + '%';
+    };
+    mic.onclick = async () => {
+      if (shRecObj) return stop(); if (shBusy) return; shBusy = true;
+      try {
+        shChunks = []; const r = await startRecorder(shChunks); shBusy = false; shRecObj = r; mic.classList.add('on');
+        msg('Đang ghi… đọc theo câu (bấm lại để dừng)'); shTimer = setTimeout(stop, estSec(l, o.speed) * 1000 + 800);
+      } catch (e) { shBusy = false; msg('Không mở được micro (' + esc(e && e.name || String(e)) + ').'); }
+    };
+  }
+
+  const tabs = () => '<div style="margin:0 0 12px">' + segHTML('shseg', shTab, [['cau', 'Câu'], ['am', 'Âm tiết']]) + '</div>';
+  function bindTabs() { bindSeg('shseg', k => { if (k === shTab) return; shStopRec(); shTab = k; vStudy(); }); bindSeg('sseg', k => { shStopRec(); studyTab = k; vStudy(); }); }
+
+  const _paShadow0 = paShadow;
+  paShadow = function (head) {
+    if (shTab === 'cau') return shCau(head);
+    _paShadow0(head);
+    const hd = document.querySelector('#app .bk'); const row = hd && hd.closest('.row');
+    if (row) { row.insertAdjacentHTML('afterend', tabs()); const b = row.querySelector('b'); if (b) b.textContent = 'Shadowing'; }
+    bindTabs();
+  };
+  // ô chọn trong menu Phát âm
+  const _vPron0 = vPron;
+  vPron = function (head) {
+    _vPron0(head);
+    const m = $('#pmShadow'); if (m) m.innerHTML = '<span class="ic">跟</span><b>Shadowing</b><span>Nghe câu bài khoá, đọc theo, ghi âm so sánh</span>';
+  };
 })();
 
 </script>
