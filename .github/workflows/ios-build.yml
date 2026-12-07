@@ -87,12 +87,16 @@ jobs:
             -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=1.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build > xb.log 2>&1 || { grep -E "error:|\*\* BUILD" xb.log | head -80; tail -40 xb.log; exit 1; }
           grep -E "warning: .*HSK3Widget" xb.log | head -20 || true
           tail -20 xb.log
           test -d build/Build/Products/Release-iphoneos/App.app
           test -d build/Build/Products/Release-iphoneos/App.app/PlugIns/HSK3Widget.appex
           ls -la build/Build/Products/Release-iphoneos/App.app/PlugIns/HSK3Widget.appex
+          # mỗi lần build một số phiên bản mới, để iOS nạp lại danh sách widget (tên, mô tả, widget mới)
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" build/Build/Products/Release-iphoneos/App.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" build/Build/Products/Release-iphoneos/App.app/PlugIns/HSK3Widget.appex/Info.plist
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/
           zip -qry "$GITHUB_WORKSPACE/HSK3.ipa" Payload
