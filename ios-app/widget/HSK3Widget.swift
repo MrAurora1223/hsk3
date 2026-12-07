@@ -286,21 +286,28 @@ struct Entry: TimelineEntry {
     let day: Int        // Ngày N của lộ trình
 }
 
-/// Chỉ số từ: đầu ngày = từ mới đầu tiên của hôm nay, rồi cứ 20 phút sang từ sau; chạm ‹ › cộng/trừ thêm.
-func studyIndex(_ d: Date, start: Int, count: Int) -> Int {
+/// Màn hình chính: đầu ngày = từ mới đầu tiên của hôm nay, 20 phút sang từ sau, chạm ‹ › cộng/trừ thêm.
+/// Màn hình khoá: 5 phút đổi 1 từ, chỉ theo giờ (không cộng lần chạm) → ô Từ vựng và ô Câu ví dụ luôn cùng 1 từ.
+/// (iOS chỉ chắc chắn vẽ lại đúng widget được chạm; lệnh vẽ lại widget bên cạnh hay bị hoãn trên máy thật.)
+let LOCK_STEP: TimeInterval = 5 * 60, HOME_STEP: TimeInterval = 20 * 60
+
+func isLock(_ f: WidgetFamily) -> Bool { f == .accessoryRectangular || f == .accessoryCircular || f == .accessoryInline }
+
+func studyIndex(_ d: Date, start: Int, count: Int, lock: Bool) -> Int {
     var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh") ?? .current
-    let tick = Int(d.timeIntervalSince(cal.startOfDay(for: d)) / (20 * 60))
-    return Step.wrap(tick + max(0, start - 1) + Step.offset("w"), count)
+    let tick = Int(d.timeIntervalSince(cal.startOfDay(for: d)) / (lock ? LOCK_STEP : HOME_STEP))
+    return lock ? Step.wrap(tick, count) : Step.wrap(tick + max(0, start - 1) + Step.offset("w"), count)
 }
 
-func studyEntries(start: Int) -> [Entry] {
+func studyEntries(start: Int, lock: Bool) -> [Entry] {
     let n = Store.shared.dayN()
     let cards = Feed.studyPool(n)
-    let now = Date(), step: TimeInterval = 20 * 60
+    let now = Date(), step = lock ? LOCK_STEP : HOME_STEP
     let slot = floor(now.timeIntervalSince1970 / step) * step
-    return (0..<9).map { k -> Entry in
+    // khoá: 48 mốc × 5 phút = 4 giờ; chính: 9 mốc × 20 phút = 3 giờ (mốc tính sẵn, không tốn lượt làm mới của iOS)
+    return (0..<(lock ? 48 : 9)).map { k -> Entry in
         let d = k == 0 ? now : Date(timeIntervalSince1970: slot + Double(k) * step)
-        return Entry(date: d, cards: cards, index: studyIndex(d, start: start, count: cards.count), day: n)
+        return Entry(date: d, cards: cards, index: studyIndex(d, start: start, count: cards.count, lock: lock), day: n)
     }
 }
 
@@ -310,21 +317,21 @@ struct Provider: AppIntentTimelineProvider {
     }
     func snapshot(for configuration: OffsetIntent, in context: Context) async -> Entry {
         if context.isPreview { return placeholder(in: context) }
-        return studyEntries(start: configuration.start)[0]
+        return studyEntries(start: configuration.start, lock: isLock(context.family))[0]
     }
     func timeline(for configuration: OffsetIntent, in context: Context) async -> Timeline<Entry> {
         // không cần mạng: từ và câu ví dụ nhúng sẵn trong widgetdata.json
-        Timeline(entries: studyEntries(start: configuration.start), policy: .atEnd)
+        Timeline(entries: studyEntries(start: configuration.start, lock: isLock(context.family)), policy: .atEnd)
     }
 }
 
 struct SentProvider: TimelineProvider {
     func placeholder(in context: Context) -> Entry { Entry(date: Date(), cards: Feed.studyPool(8), index: 0, day: 8) }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-        completion(context.isPreview ? placeholder(in: context) : studyEntries(start: 1)[0])
+        completion(context.isPreview ? placeholder(in: context) : studyEntries(start: 1, lock: isLock(context.family))[0])
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        completion(Timeline(entries: studyEntries(start: 1), policy: .atEnd))
+        completion(Timeline(entries: studyEntries(start: 1, lock: isLock(context.family)), policy: .atEnd))
     }
 }
 
@@ -735,7 +742,7 @@ struct RectView: View {
     let e: Entry
     var body: some View {
         let c = e.cards[e.index % max(1, e.cards.count)]
-        Button(intent: StepIntent(step: 1, kind: "w")) {
+        Group {
             VStack(alignment: .leading, spacing: 1) {
                 Text(c.w).font(.system(size: 24, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).widgetAccentable()
                 Text(c.py).font(.system(size: 14, weight: .semibold, design: .rounded)).opacity(0.85).lineLimit(1).minimumScaleFactor(0.7)
@@ -743,7 +750,7 @@ struct RectView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .widgetURL(wordURL(c.w))
     }
 }
 
@@ -752,7 +759,7 @@ struct SentRect: View {
     let e: Entry
     var body: some View {
         let c = e.cards[e.index % max(1, e.cards.count)]
-        Button(intent: StepIntent(step: 1, kind: "w")) {
+        Group {
             Group {
                 if let x = c.ex {
                     ViewThatFits(in: .vertical) {
@@ -775,7 +782,7 @@ struct SentRect: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .widgetURL(wordURL(c.w))
     }
 }
 
@@ -783,7 +790,7 @@ struct CircularView: View {
     let e: Entry
     var body: some View {
         let c = e.cards[e.index % max(1, e.cards.count)]
-        Button(intent: StepIntent(step: 1, kind: "w")) {
+        Group {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
@@ -794,7 +801,7 @@ struct CircularView: View {
                 .padding(.horizontal, 6)
             }
         }
-        .buttonStyle(.plain)
+        .widgetURL(wordURL(c.w))
     }
 }
 
@@ -1317,7 +1324,7 @@ struct WeakWordsWidget: Widget {
             EntryView(e: e)
         }
         .configurationDisplayName("Từ vựng")
-        .description("Từ đã học theo lộ trình (từ mới hôm nay trước) kèm câu ví dụ. Chạm để đổi từ.")
+        .description("Từ đã học theo lộ trình (từ mới hôm nay trước) kèm câu ví dụ. Màn hình khoá 5 phút đổi từ, luôn khớp với widget Câu ví dụ.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -1327,7 +1334,7 @@ struct SentenceWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: SentProvider()) { e in SentView(e: e) }
             .configurationDisplayName("Câu ví dụ")
-            .description("Câu ví dụ của từ đang học, có pinyin và nghĩa. Đặt cạnh widget Từ vựng trên màn hình khoá; chạm để đổi từ.")
+            .description("Câu ví dụ của từ đang học, có pinyin và nghĩa. Đặt cạnh widget Từ vựng trên màn hình khoá: 2 ô cùng đổi từ mỗi 5 phút.")
             .supportedFamilies([.accessoryRectangular, .systemSmall, .systemMedium])
     }
 }
